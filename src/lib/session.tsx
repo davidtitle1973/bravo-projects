@@ -44,7 +44,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (!role) return false;
     if (what === 'createProject') return role === 'admin' || role === 'producer';
     if (what === 'managePeople') return role === 'admin';
-    return role === 'admin' || role === 'finance' || role === 'producer';
+    return role === 'admin' || role === 'producer';
   };
 
   return (

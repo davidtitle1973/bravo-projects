@@ -1,8 +1,8 @@
 // Bravo Projects connector for Claude (Model Context Protocol, Streamable HTTP, stateless JSON).
 // Each request carries the person's own Supabase access token (issued by Supabase Auth's OAuth
 // server after they approve on /oauth/consent). We query Supabase AS THAT PERSON, so the same
-// row-level security as the app applies: team members never see money, freelancers only see
-// their own work. No service key exists here.
+// row-level security as the app applies: freelancers only see their own work. The app holds no
+// financial data (that stays in QuickBooks and HubSpot). No service key exists here.
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { SUPABASE_KEY, SUPABASE_URL } from './_lib/config';
 
@@ -72,7 +72,7 @@ const date = { type: 'string', description: 'YYYY-MM-DD' };
 const TOOLS: Tool[] = [
   {
     name: 'whoami',
-    description: 'Who you are signed in as in Bravo Projects, and your role (admin, finance, producer, member, freelancer).',
+    description: 'Who you are signed in as in Bravo Projects, and your role (admin, producer, member, freelancer).',
     inputSchema: { type: 'object', properties: {} },
     annotations: { readOnlyHint: true },
     run: async (_db, _a, me) => me,
@@ -92,21 +92,19 @@ const TOOLS: Tool[] = [
   },
   {
     name: 'get_project',
-    description: 'Full detail on one project: dates, venue, team, money (only if your role can see it), open tasks and the latest updates.',
+    description: 'Full detail on one project: dates, venue, team, open tasks and the latest updates.',
     inputSchema: { type: 'object', properties: { project: { type: 'string', description: 'Project id or part of its name' } }, required: ['project'] },
     annotations: { readOnlyHint: true },
     run: async (db, a) => {
       const p = await findProject(db, a.project);
-      const [project, money, team, tasks, comments] = await Promise.all([
+      const [project, team, tasks, comments] = await Promise.all([
         db.from('projects').select('*, producer:profiles!projects_producer_id_fkey(full_name,email), client:clients(name)').eq('id', p.id).single(),
-        db.from('project_financials').select('contract_value,budget_cost,actual_cost,invoiced,paid,deposit_due,notes').eq('project_id', p.id).maybeSingle(),
         db.from('project_members').select('title, person:profiles(full_name,email,role)').eq('project_id', p.id),
         db.from('tasks').select('id,title,status,due_date,parent_id,assignee:profiles!tasks_assignee_id_fkey(full_name)').eq('project_id', p.id).neq('status', 'done').order('due_date', { nullsFirst: false }).limit(150),
         db.from('comments').select('body,created_at,task_id,author:profiles(full_name)').eq('project_id', p.id).order('created_at', { ascending: false }).limit(15),
       ]);
       return {
         project: must(project),
-        money: money.data ?? 'Not visible to your role',
         team: must(team),
         open_tasks: must(tasks),
         latest_updates: must(comments),

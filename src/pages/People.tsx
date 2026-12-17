@@ -6,12 +6,12 @@ import { ROLE_LABEL } from '../lib/types';
 import { displayName } from '../lib/format';
 import { Avatar, toast } from '../components/ui';
 
-const ROLES: Role[] = ['admin', 'finance', 'producer', 'member', 'freelancer'];
+const ROLES: Role[] = ['admin', 'producer', 'member', 'freelancer'];
 const ROLE_HELP: Record<Role, string> = {
-  admin: 'Everything, including money, people and settings',
-  finance: 'All projects and all money',
-  producer: 'All projects; money and editing on projects they produce or are on',
-  member: 'Projects they are on, without money; their own tasks',
+  admin: 'Everything, including people and settings',
+  finance: 'Retired role; same as team member',
+  producer: 'All projects; editing on projects they produce or are on',
+  member: 'Projects they are on; their own tasks',
   freelancer: 'Only tasks assigned to them',
 };
 
