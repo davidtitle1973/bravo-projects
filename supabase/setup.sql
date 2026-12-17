@@ -643,3 +643,13 @@ $$;
 update public.projects set summary = pg_temp.scrub(summary) where summary ~* '\$\s?\d|\minv';
 update public.tasks    set notes   = pg_temp.scrub(notes)   where notes   ~* '\$\s?\d|\minv';
 update public.comments set body    = pg_temp.scrub(body)    where body    ~* '\$\s?\d|\minv';
+
+-- 6) Catch plural "Invoices 1234", bare Bravo invoice numbers (#4xxx) and the change history
+create or replace function pg_temp.scrub2(t text) returns text language sql immutable as $$
+  select regexp_replace(
+           regexp_replace(pg_temp.scrub(t), '\minvoices?\s*#?\s*\d{3,}', '[invoice removed]', 'gi'),
+           '#4\d{3}\M', '[invoice removed]', 'g')
+$$;
+update public.comments set body  = pg_temp.scrub2(body)  where body  ~* '\minvoices?\s*#?\s*\d{3,}|#4\d{3}\M';
+update public.tasks    set notes = pg_temp.scrub2(notes) where notes ~* '\minvoices?\s*#?\s*\d{3,}|#4\d{3}\M';
+update public.activity set changes = pg_temp.scrub2(changes::text)::jsonb where changes::text ~ '\$\s?\d|#4\d{3}';
