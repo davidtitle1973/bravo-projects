@@ -293,6 +293,17 @@ input:focus, textarea:focus, .select:focus { outline: none; border-color: var(--
 .file-main { display: flex; flex-direction: column; min-width: 0; }
 .file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 
+/* Settings */
+.me-button { background: none; border: 0; padding: 0; cursor: pointer; border-radius: 50%; }
+.me-text { cursor: pointer; }
+.settings-list { display: flex; flex-direction: column; margin: 16px 0 8px; }
+.setting { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); cursor: pointer; }
+.setting-main { flex: 1; display: flex; flex-direction: column; }
+.switch { appearance: none; width: 42px; height: 26px; border-radius: 13px; background: var(--line-strong); position: relative; cursor: pointer; transition: background 0.2s; border: 0; padding: 0; flex: none; }
+.switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2); transition: transform 0.2s; }
+.switch:checked { background: var(--green); }
+.switch:checked::after { transform: translateX(16px); }
+
 /* Phone */
 @media (max-width: 760px) {
   .shell { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
