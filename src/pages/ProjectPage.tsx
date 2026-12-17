@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useSession } from '../lib/session';
 import type { Activity, Project, ProjectStatus, Task } from '../lib/types';
 import { STATUS_LABEL, STATUS_ORDER } from '../lib/types';
 import { displayName, relativeTime, shortDate } from '../lib/format';
 import { TaskRow } from '../components/TaskRow';
+import { Updates } from '../components/Updates';
 import { Avatar, DateField, EditableText, Empty, PersonSelect, StatusPill, toast } from '../components/ui';
 
-type Tab = 'tasks' | 'team' | 'activity';
+type Tab = 'tasks' | 'updates' | 'team' | 'activity';
 
 export function ProjectPage() {
   const { id } = useParams<{ id: string }>();
@@ -17,7 +18,9 @@ export function ProjectPage() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [members, setMembers] = useState<{ user_id: string; title: string | null }[]>([]);
   const [activity, setActivity] = useState<Activity[]>([]);
-  const [tab, setTab] = useState<Tab>('tasks');
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState<Tab>((params.get('tab') as Tab) || 'tasks');
+  const [updateCount, setUpdateCount] = useState<number | null>(null);
   const [newTask, setNewTask] = useState('');
   const [hideDone, setHideDone] = useState(true);
 
@@ -26,6 +29,7 @@ export function ProjectPage() {
     supabase.from('projects').select('*, clients(id,name)').eq('id', id).maybeSingle().then(({ data }) => setProject(data as Project | null));
     supabase.from('tasks').select('*').eq('project_id', id).order('sort_order').order('due_date', { nullsFirst: false }).then(({ data }) => setTasks((data as Task[]) ?? []));
     supabase.from('project_members').select('user_id,title').eq('project_id', id).then(({ data }) => setMembers(data ?? []));
+    supabase.from('comments').select('id', { count: 'exact', head: true }).eq('project_id', id).then(({ count }) => setUpdateCount(count ?? 0));
   }, [id]);
 
   useEffect(() => {
@@ -135,9 +139,9 @@ export function ProjectPage() {
       </div>
 
       <div className="tabs" role="tablist">
-        {(['tasks', 'team', 'activity'] as Tab[]).map((t) => (
+        {(['tasks', 'updates', 'team', 'activity'] as Tab[]).map((t) => (
           <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'active' : ''} onClick={() => setTab(t)}>
-            {t === 'tasks' ? `Tasks ${tasks.length - doneCount ? tasks.length - doneCount : ''}` : t === 'team' ? 'Team' : 'Activity'}
+            {t === 'tasks' ? `Tasks ${tasks.length - doneCount ? tasks.length - doneCount : ''}` : t === 'updates' ? `Updates ${updateCount ? updateCount : ''}` : t === 'team' ? 'Team' : 'Activity'}
           </button>
         ))}
       </div>
@@ -162,6 +166,10 @@ export function ProjectPage() {
             </button>
           )}
         </section>
+      )}
+
+      {tab === 'updates' && (
+        <Updates projectId={project.id} taskTitles={Object.fromEntries(tasks.map((t) => [t.id, t.title]))} onCount={setUpdateCount} />
       )}
 
       {tab === 'team' && (

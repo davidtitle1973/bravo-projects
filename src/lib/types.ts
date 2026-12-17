@@ -53,6 +53,31 @@ export interface Task {
   projects?: { name: string } | null;
 }
 
+export interface Comment {
+  id: string;
+  project_id: string;
+  task_id: string | null;
+  author_id: string;
+  body: string;
+  mentions: string[];
+  created_at: string;
+  edited_at: string | null;
+}
+
+export interface Notification {
+  id: string;
+  user_id: string;
+  kind: 'mention' | 'assigned' | 'due_soon' | 'overdue' | 'update_on_my_task' | 'status';
+  project_id: string | null;
+  task_id: string | null;
+  comment_id: string | null;
+  actor_id: string | null;
+  title: string;
+  body: string | null;
+  read_at: string | null;
+  created_at: string;
+}
+
 export interface Activity {
   id: number;
   table_name: string;
