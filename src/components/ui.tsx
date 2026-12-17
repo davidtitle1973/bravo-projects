@@ -153,16 +153,27 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
 }
 
 let toastTimer: number | undefined;
-export function toast(message: string) {
+export function toast(message: string, action?: { label: string; run: () => void }) {
   let el = document.getElementById('toast');
   if (!el) {
     el = document.createElement('div');
     el.id = 'toast';
     el.className = 'toast';
+    el.setAttribute('role', 'status');
     document.body.appendChild(el);
   }
   el.textContent = message;
+  if (action) {
+    const b = document.createElement('button');
+    b.textContent = action.label;
+    b.onclick = () => {
+      el?.classList.remove('show');
+      action.run();
+    };
+    el.appendChild(b);
+  }
+  el.classList.toggle('has-action', !!action);
   el.classList.add('show');
   window.clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => el?.classList.remove('show'), 2600);
+  toastTimer = window.setTimeout(() => el?.classList.remove('show'), action ? 5000 : 2600);
 }

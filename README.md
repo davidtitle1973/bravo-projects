@@ -14,6 +14,7 @@ Staff sign in with their Bravo Google account. No Claude account is needed.
 - Projects: grouped by status (Booked, In production, Install, Live, Wrap, Complete, On hold)
 - Project page: every key field edits in place; tasks; team; full change history
 - Templates: Trade show booth, Projection mapping, 3D billboard, Event activation. Tasks are dated from the show date.
+- Updates on every project with @mentions; an Inbox with a live unread count for mentions, assignments and updates on your tasks
 - People (admins): set roles, turn off access, invite freelancers
 - ⌘K to find any project; works on a phone; installs to the home screen
 

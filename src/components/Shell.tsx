@@ -5,10 +5,12 @@ import { useSession } from '../lib/session';
 import { displayName } from '../lib/format';
 import { ROLE_LABEL } from '../lib/types';
 import { Avatar } from './ui';
+import { useUnread } from '../lib/inbox';
 
 export function Shell({ children }: { children: ReactNode }) {
   const { me, can } = useSession();
   const [finder, setFinder] = useState(false);
+  const unread = useUnread();
 
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
@@ -35,6 +37,10 @@ export function Shell({ children }: { children: ReactNode }) {
         <nav>
           <NavLink to="/" end>
             My Work
+          </NavLink>
+          <NavLink to="/inbox" className="nav-inbox">
+            Inbox
+            {unread > 0 && <span className="badge" aria-label={`${unread} unread`}>{unread > 99 ? '99+' : unread}</span>}
           </NavLink>
           <NavLink to="/projects">Projects</NavLink>
           {can('managePeople') && <NavLink to="/people">People</NavLink>}
