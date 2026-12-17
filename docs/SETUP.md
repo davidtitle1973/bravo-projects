@@ -2,6 +2,14 @@
 
 About 30 minutes, done once by David (or another Bravo admin). Every account here is owned by Bravo. Claude never needs your passwords.
 
+## Status (2026-12-17)
+
+- [x] Supabase: organization **Bravo Media**, project **bravo-projects** (ref `cxpnwlvzrxtbeuaflhjx`, East US), setup SQL run, Site URL set. Free plan for the pilot.
+- [x] Google sign-in client created in the existing Google Cloud project **Bravo Video Library**, audience **Internal** (only @bravomedia.com accounts). Switch the audience to External before inviting freelancers who use non-Bravo email.
+- [ ] Google client ID and secret saved in Supabase (Authentication → Sign In / Providers → Google)
+- [ ] Cloudflare Pages connected to this repo
+- [ ] `projects` CNAME at GoDaddy
+
 ## 1. Supabase (the database), about 10 minutes
 
 1. Go to [supabase.com](https://supabase.com) and sign up with your Bravo Google account.
@@ -23,7 +31,7 @@ About 30 minutes, done once by David (or another Bravo admin). Every account her
 1. Sign up at [dash.cloudflare.com](https://dash.cloudflare.com/sign-up) with your Bravo account.
 2. **Workers & Pages → Create → Pages → Connect to Git.** Connect GitHub and pick **davidtitle1973/bravo-projects**.
 3. Build settings: framework preset **Vite** (or React), build command `npm run build`, output directory `dist`.
-4. Environment variables: `VITE_SUPABASE_URL` = the Project URL, `VITE_SUPABASE_ANON_KEY` = the anon public key. Deploy.
+4. No environment variables are needed: the public Supabase URL and publishable key are in `.env.production`. Deploy.
 5. **Custom domains → Set up a custom domain → `projects.bravomedia.com`.** Cloudflare shows a CNAME target (like `bravo-projects.pages.dev`).
 
 ## 4. The domain at GoDaddy, about 2 minutes
