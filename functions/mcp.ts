@@ -20,7 +20,7 @@ type Me = { id: string; email: string; full_name: string | null; role: string };
 const PROTOCOLS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const PROJECT_STATUS = ['booked', 'in_production', 'install', 'live', 'wrap', 'complete', 'on_hold'];
 const TASK_STATUS = ['todo', 'doing', 'blocked', 'done'];
-const PROJECT_FIELDS = ['name', 'status', 'venue', 'city', 'agency_partner', 'start_date', 'load_in_date', 'show_start', 'show_end', 'strike_date', 'summary', 'drive_folder_url'];
+const PROJECT_FIELDS = ['name', 'status', 'venue', 'city', 'agency_partner', 'start_date', 'load_in_date', 'show_start', 'show_end', 'strike_date', 'summary', 'overview', 'drive_folder_url'];
 const PROJECT_LIST = 'id,name,status,start_date,load_in_date,show_start,show_end,strike_date,venue,city,producer:profiles!projects_producer_id_fkey(full_name,email),client:clients(name)';
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Authorization, Content-Type, Mcp-Session-Id, Mcp-Protocol-Version', 'Access-Control-Expose-Headers': 'WWW-Authenticate, Mcp-Session-Id' };
