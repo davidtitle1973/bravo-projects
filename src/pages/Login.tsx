@@ -4,7 +4,8 @@ export function Login() {
   const signIn = () =>
     supabase.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: window.location.origin, queryParams: { hd: 'bravomedia.com', prompt: 'select_account' } },
+      options: { redirectTo: window.location.href, // keeps e.g. /oauth/consent?authorization_id=… after sign-in
+      queryParams: { hd: 'bravomedia.com', prompt: 'select_account' } },
     });
 
   return (
