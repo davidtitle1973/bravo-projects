@@ -1,0 +1,9 @@
+{
+  "name": "Bravo Projects",
+  "short_name": "Projects",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f5f5f7",
+  "theme_color": "#f5f5f7",
+  "icons": [{ "src": "/bravo-logo.png", "sizes": "any", "type": "image/png" }]
+}

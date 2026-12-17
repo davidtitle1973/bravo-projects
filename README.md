@@ -1,0 +1,34 @@
+# Bravo Projects
+
+Bravo's own project management app for **booked work only**: every confirmed job, its tasks, its team, its dates and its money. Leads, pipeline and business development stay in HubSpot and Bravo HQ.
+
+Staff sign in with their Bravo Google account. No Claude account is needed.
+
+- **Frontend:** React + TypeScript (Vite), a static site hosted free on Cloudflare Pages at projects.bravomedia.com
+- **Backend:** Supabase (Postgres, Google sign-in, row-level security). Access rules live in the database, so hidden fields never reach someone's browser.
+- **Maintained by:** Claude, through pull requests that David reviews.
+
+## What's in this first version (Phase 1 start)
+
+- My Work: everything assigned to you, grouped Overdue / Today / Next 7 days / Later
+- Projects: grouped by status (Booked, In production, Install, Live, Wrap, Complete, On hold)
+- Project page: every key field edits in place; money card (role-limited); tasks; team; full change history
+- Templates: Trade show booth, Projection mapping, 3D billboard, Event activation. Tasks are dated from the show date.
+- People (admins): set roles, turn off access, invite freelancers
+- ⌘K to find any project; works on a phone; installs to the home screen
+
+Coming next: Monday import, Google Calendar invites, Slack and email alerts, Drive folders, HubSpot "deal won" creates a project, QuickBooks invoices and payments.
+
+## Docs
+
+- [docs/SETUP.md](docs/SETUP.md): the one-time setup (Supabase, Google sign-in, Cloudflare, domain)
+- [docs/ACCESS.md](docs/ACCESS.md): what each role can see and change
+- [CLAUDE.md](CLAUDE.md): rules for whoever changes the code
+
+## Local development
+
+```
+cp .env.example .env.local   # add the Supabase URL and anon key
+npm install
+npm run dev
+```

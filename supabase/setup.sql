@@ -1,0 +1,607 @@
+-- ONE-TIME SETUP: paste this whole file into Supabase > SQL Editor > New query, then Run.
+-- It is the two files in supabase/migrations plus supabase/seed.sql, in order.
+
+-- Bravo Projects: core schema
+-- Scope: BOOKED work only. No leads, pipeline or business development data lives here.
+-- A project is created once work is booked (for example a HubSpot deal marked Closed Won).
+
+create extension if not exists pgcrypto;
+
+-- ---------------------------------------------------------------------------
+-- Roles
+-- ---------------------------------------------------------------------------
+create type public.app_role as enum ('admin', 'finance', 'producer', 'member', 'freelancer');
+
+create type public.project_status as enum (
+  'booked', 'in_production', 'install', 'live', 'wrap', 'complete', 'on_hold'
+);
+
+create type public.task_status as enum ('todo', 'doing', 'blocked', 'done');
+
+-- People who may sign in. Anyone with a @bravomedia.com Google account may sign in
+-- as a team member; anyone else (freelancers, later clients) needs a row here first.
+create table public.invites (
+  email      text primary key check (email = lower(email)),
+  role       public.app_role not null default 'member',
+  invited_by uuid,
+  created_at timestamptz not null default now()
+);
+
+create table public.profiles (
+  id         uuid primary key references auth.users (id) on delete cascade,
+  email      text not null unique,
+  full_name  text,
+  avatar_url text,
+  role       public.app_role not null default 'member',
+  active     boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
+-- ---------------------------------------------------------------------------
+-- Clients and projects
+-- ---------------------------------------------------------------------------
+create table public.clients (
+  id         uuid primary key default gen_random_uuid(),
+  name       text not null,
+  hubspot_company_id text unique,
+  created_at timestamptz not null default now()
+);
+
+create table public.projects (
+  id              uuid primary key default gen_random_uuid(),
+  name            text not null,
+  client_id       uuid references public.clients (id),
+  agency_partner  text,
+  status          public.project_status not null default 'booked',
+  producer_id     uuid references public.profiles (id),
+  venue           text,
+  city            text,
+  start_date      date,
+  load_in_date    date,
+  show_start      date,
+  show_end        date,
+  strike_date     date,
+  drive_folder_url text,
+  hubspot_deal_id text unique,
+  monday_item_id  text unique,
+  summary         text,
+  custom          jsonb not null default '{}'::jsonb,  -- admin-defined fields
+  created_by      uuid references public.profiles (id) default auth.uid(),
+  created_at      timestamptz not null default now(),
+  updated_at      timestamptz not null default now()
+);
+
+-- Money lives in its own table so database rules can hide it completely
+-- from team members and freelancers.
+create table public.project_financials (
+  project_id      uuid primary key references public.projects (id) on delete cascade,
+  contract_value  numeric(12,2),
+  budget_cost     numeric(12,2),
+  actual_cost     numeric(12,2),
+  invoiced        numeric(12,2),
+  paid            numeric(12,2),
+  deposit_due     date,
+  quickbooks_customer_id text,
+  notes           text,
+  updated_at      timestamptz not null default now()
+);
+
+create table public.project_members (
+  project_id uuid not null references public.projects (id) on delete cascade,
+  user_id    uuid not null references public.profiles (id) on delete cascade,
+  title      text,  -- role on this job, e.g. "Lead animator"
+  primary key (project_id, user_id)
+);
+
+-- Admin-defined extra fields shown on every project (stored in projects.custom)
+create table public.field_defs (
+  key        text primary key check (key ~ '^[a-z][a-z0-9_]*$'),
+  label      text not null,
+  kind       text not null check (kind in ('text', 'number', 'date', 'select', 'url', 'person')),
+  options    jsonb not null default '[]'::jsonb,
+  money      boolean not null default false,  -- hidden like financials when true
+  sort_order int not null default 0
+);
+
+-- ---------------------------------------------------------------------------
+-- Tasks, checklists, comments
+-- ---------------------------------------------------------------------------
+create table public.tasks (
+  id           uuid primary key default gen_random_uuid(),
+  project_id   uuid not null references public.projects (id) on delete cascade,
+  parent_id    uuid references public.tasks (id) on delete cascade,
+  title        text not null,
+  notes        text,
+  assignee_id  uuid references public.profiles (id),
+  due_date     date,
+  status       public.task_status not null default 'todo',
+  priority     smallint not null default 0 check (priority between 0 and 3),
+  sort_order   double precision not null default 0,
+  calendar_event_id text,
+  created_by   uuid references public.profiles (id) default auth.uid(),
+  completed_at timestamptz,
+  created_at   timestamptz not null default now(),
+  updated_at   timestamptz not null default now()
+);
+create index tasks_project_idx on public.tasks (project_id);
+create index tasks_assignee_idx on public.tasks (assignee_id) where status <> 'done';
+
+create table public.templates (
+  id    uuid primary key default gen_random_uuid(),
+  name  text not null unique,
+  description text
+);
+
+-- offset_days is relative to the project's show_start (negative = before the show)
+create table public.template_tasks (
+  id          uuid primary key default gen_random_uuid(),
+  template_id uuid not null references public.templates (id) on delete cascade,
+  title       text not null,
+  offset_days int,
+  sort_order  int not null default 0
+);
+
+create table public.comments (
+  id         uuid primary key default gen_random_uuid(),
+  project_id uuid not null references public.projects (id) on delete cascade,
+  task_id    uuid references public.tasks (id) on delete cascade,
+  author_id  uuid not null references public.profiles (id) default auth.uid(),
+  body       text not null,
+  created_at timestamptz not null default now()
+);
+
+-- Every change to projects, financials and tasks, field by field
+create table public.activity (
+  id          bigint generated always as identity primary key,
+  project_id  uuid references public.projects (id) on delete cascade,
+  table_name  text not null,
+  row_id      uuid not null,
+  action      text not null,
+  changes     jsonb,
+  actor_id    uuid default auth.uid(),
+  at          timestamptz not null default now()
+);
+create index activity_project_idx on public.activity (project_id, at desc);
+
+-- Bravo Projects: sign-in rules, access levels and change history
+--
+-- Roles (see docs/ACCESS.md):
+--   admin      everything, including money, people and settings
+--   finance    all projects and all money
+--   producer   all projects; money on projects they produce; edits projects they produce or are on
+--   member     projects they are on, no money; edits their own tasks
+--   freelancer only tasks assigned to them, no money
+
+-- ---------------------------------------------------------------------------
+-- Sign-in: Bravo Google accounts, or an invite
+-- ---------------------------------------------------------------------------
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_email text := lower(new.email);
+  v_role  public.app_role;
+begin
+  select role into v_role from public.invites where email = v_email;
+
+  if v_role is null then
+    if v_email like '%@bravomedia.com' then
+      v_role := 'member';
+    else
+      raise exception 'Only Bravo accounts and invited people can sign in';
+    end if;
+  end if;
+
+  insert into public.profiles (id, email, full_name, avatar_url, role)
+  values (
+    new.id,
+    v_email,
+    coalesce(new.raw_user_meta_data ->> 'full_name', new.raw_user_meta_data ->> 'name'),
+    new.raw_user_meta_data ->> 'avatar_url',
+    v_role
+  );
+  return new;
+end;
+$$;
+
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute function public.handle_new_user();
+
+-- ---------------------------------------------------------------------------
+-- Helpers (security definer so policies can read profiles without recursion)
+-- ---------------------------------------------------------------------------
+create or replace function public.my_role()
+returns public.app_role
+language sql stable security definer set search_path = public
+as $$ select role from public.profiles where id = auth.uid() and active $$;
+
+create or replace function public.sees_all_projects()
+returns boolean
+language sql stable security definer set search_path = public
+as $$ select coalesce(public.my_role() in ('admin', 'finance', 'producer'), false) $$;
+
+create or replace function public.on_project(p uuid)
+returns boolean
+language sql stable security definer set search_path = public
+as $$
+  select exists (select 1 from public.project_members where project_id = p and user_id = auth.uid())
+      or exists (select 1 from public.projects where id = p and producer_id = auth.uid())
+$$;
+
+create or replace function public.has_task_on(p uuid)
+returns boolean
+language sql stable security definer set search_path = public
+as $$ select exists (select 1 from public.tasks where project_id = p and assignee_id = auth.uid()) $$;
+
+create or replace function public.can_view_project(p uuid)
+returns boolean
+language sql stable security definer set search_path = public
+as $$
+  select case public.my_role()
+    when 'admin' then true
+    when 'finance' then true
+    when 'producer' then true
+    when 'member' then public.on_project(p)
+    when 'freelancer' then public.has_task_on(p)
+    else false
+  end
+$$;
+
+create or replace function public.can_edit_project(p uuid)
+returns boolean
+language sql stable security definer set search_path = public
+as $$
+  select case public.my_role()
+    when 'admin' then true
+    when 'producer' then public.on_project(p)
+    else false
+  end
+$$;
+
+create or replace function public.can_see_money(p uuid)
+returns boolean
+language sql stable security definer set search_path = public
+as $$
+  select case public.my_role()
+    when 'admin' then true
+    when 'finance' then true
+    when 'producer' then exists (select 1 from public.projects where id = p and producer_id = auth.uid())
+    else false
+  end
+$$;
+
+-- ---------------------------------------------------------------------------
+-- Row level security
+-- ---------------------------------------------------------------------------
+alter table public.invites            enable row level security;
+alter table public.profiles           enable row level security;
+alter table public.clients            enable row level security;
+alter table public.projects           enable row level security;
+alter table public.project_financials enable row level security;
+alter table public.project_members    enable row level security;
+alter table public.field_defs         enable row level security;
+alter table public.tasks              enable row level security;
+alter table public.templates          enable row level security;
+alter table public.template_tasks     enable row level security;
+alter table public.comments           enable row level security;
+alter table public.activity           enable row level security;
+
+-- invites: admins only
+create policy invites_admin on public.invites
+  for all using (public.my_role() = 'admin') with check (public.my_role() = 'admin');
+
+-- profiles: every signed-in person can see the team list (names, roles)
+create policy profiles_read on public.profiles
+  for select using (public.my_role() is not null);
+create policy profiles_admin_write on public.profiles
+  for update using (public.my_role() = 'admin') with check (public.my_role() = 'admin');
+create policy profiles_self_name on public.profiles
+  for update using (id = auth.uid())
+  with check (id = auth.uid() and role = public.my_role() and active);
+
+-- clients: visible to anyone who can see projects; edited by producers and admins
+create policy clients_read on public.clients
+  for select using (public.my_role() is not null);
+create policy clients_write on public.clients
+  for all using (public.my_role() in ('admin', 'producer'))
+  with check (public.my_role() in ('admin', 'producer'));
+
+-- projects
+create policy projects_read on public.projects
+  for select using (public.can_view_project(id));
+create policy projects_insert on public.projects
+  for insert with check (public.my_role() in ('admin', 'producer'));
+create policy projects_update on public.projects
+  for update using (public.can_edit_project(id)) with check (public.can_edit_project(id));
+create policy projects_delete on public.projects
+  for delete using (public.my_role() = 'admin');
+
+-- money
+create policy fin_read on public.project_financials
+  for select using (public.can_see_money(project_id));
+create policy fin_write on public.project_financials
+  for all using (public.can_see_money(project_id)) with check (public.can_see_money(project_id));
+
+-- team on each project
+create policy members_read on public.project_members
+  for select using (public.can_view_project(project_id));
+create policy members_write on public.project_members
+  for all using (public.can_edit_project(project_id)) with check (public.can_edit_project(project_id));
+
+-- custom field definitions
+create policy fields_read on public.field_defs
+  for select using (public.my_role() is not null);
+create policy fields_admin on public.field_defs
+  for all using (public.my_role() = 'admin') with check (public.my_role() = 'admin');
+
+-- tasks
+create policy tasks_read on public.tasks
+  for select using (
+    case public.my_role()
+      when 'freelancer' then assignee_id = auth.uid()
+      else public.can_view_project(project_id)
+    end
+  );
+create policy tasks_insert on public.tasks
+  for insert with check (
+    public.can_edit_project(project_id)
+    or (public.my_role() = 'member' and public.on_project(project_id))
+  );
+create policy tasks_update on public.tasks
+  for update using (
+    public.can_edit_project(project_id) or assignee_id = auth.uid()
+  ) with check (
+    public.can_edit_project(project_id) or assignee_id = auth.uid()
+  );
+create policy tasks_delete on public.tasks
+  for delete using (public.can_edit_project(project_id) or created_by = auth.uid());
+
+-- templates
+create policy templates_read on public.templates
+  for select using (public.my_role() is not null);
+create policy templates_write on public.templates
+  for all using (public.my_role() in ('admin', 'producer'))
+  with check (public.my_role() in ('admin', 'producer'));
+create policy template_tasks_read on public.template_tasks
+  for select using (public.my_role() is not null);
+create policy template_tasks_write on public.template_tasks
+  for all using (public.my_role() in ('admin', 'producer'))
+  with check (public.my_role() in ('admin', 'producer'));
+
+-- comments: anyone who can see the project (freelancers: only on their tasks)
+create policy comments_read on public.comments
+  for select using (
+    case public.my_role()
+      when 'freelancer' then task_id in (select id from public.tasks where assignee_id = auth.uid())
+      else public.can_view_project(project_id)
+    end
+  );
+create policy comments_insert on public.comments
+  for insert with check (
+    author_id = auth.uid() and (
+      case public.my_role()
+        when 'freelancer' then task_id in (select id from public.tasks where assignee_id = auth.uid())
+        else public.can_view_project(project_id)
+      end
+    )
+  );
+create policy comments_own_edit on public.comments
+  for update using (author_id = auth.uid()) with check (author_id = auth.uid());
+
+-- activity: read-only for people who can see the project; money changes only for money roles
+create policy activity_read on public.activity
+  for select using (
+    public.can_view_project(project_id)
+    and (table_name <> 'project_financials' or public.can_see_money(project_id))
+    and (public.my_role() <> 'freelancer'
+         or (table_name = 'tasks' and row_id in (select id from public.tasks where assignee_id = auth.uid())))
+  );
+
+-- ---------------------------------------------------------------------------
+-- Field-by-field change history and timestamps
+-- ---------------------------------------------------------------------------
+create or replace function public.log_change()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_old jsonb := case when tg_op <> 'INSERT' then to_jsonb(old) end;
+  v_new jsonb := case when tg_op <> 'DELETE' then to_jsonb(new) end;
+  v_diff jsonb := '{}'::jsonb;
+  k text;
+  v_project uuid;
+  v_row uuid;
+begin
+  if tg_table_name = 'projects' then
+    v_project := coalesce(new.id, old.id);
+    v_row := v_project;
+  elsif tg_table_name = 'project_financials' then
+    v_project := coalesce((v_new ->> 'project_id')::uuid, (v_old ->> 'project_id')::uuid);
+    v_row := v_project;
+  else
+    v_project := coalesce((v_new ->> 'project_id')::uuid, (v_old ->> 'project_id')::uuid);
+    v_row := coalesce((v_new ->> 'id')::uuid, (v_old ->> 'id')::uuid);
+  end if;
+
+  if tg_op = 'UPDATE' then
+    for k in select jsonb_object_keys(v_new) loop
+      if k not in ('updated_at', 'sort_order') and (v_new -> k) is distinct from (v_old -> k) then
+        v_diff := v_diff || jsonb_build_object(k, jsonb_build_object('from', v_old -> k, 'to', v_new -> k));
+      end if;
+    end loop;
+    if v_diff = '{}'::jsonb then
+      return new;
+    end if;
+  elsif tg_op = 'INSERT' then
+    v_diff := v_new;
+  else
+    v_diff := v_old;
+  end if;
+
+  insert into public.activity (project_id, table_name, row_id, action, changes)
+  values (case when tg_op = 'DELETE' and tg_table_name = 'projects' then null else v_project end,
+          tg_table_name, v_row, lower(tg_op), v_diff);
+
+  return coalesce(new, old);
+end;
+$$;
+
+create or replace function public.touch_updated_at()
+returns trigger language plpgsql as $$
+begin
+  new.updated_at := now();
+  if tg_table_name = 'tasks' then
+    if new.status = 'done' and old.status <> 'done' then new.completed_at := now(); end if;
+    if new.status <> 'done' then new.completed_at := null; end if;
+  end if;
+  return new;
+end;
+$$;
+
+create trigger projects_touch before update on public.projects
+  for each row execute function public.touch_updated_at();
+create trigger tasks_touch before update on public.tasks
+  for each row execute function public.touch_updated_at();
+create trigger fin_touch before update on public.project_financials
+  for each row execute function public.touch_updated_at();
+
+create trigger projects_log after insert or update or delete on public.projects
+  for each row execute function public.log_change();
+create trigger fin_log after insert or update or delete on public.project_financials
+  for each row execute function public.log_change();
+create trigger tasks_log after insert or update or delete on public.tasks
+  for each row execute function public.log_change();
+
+-- New projects get an empty financials row so producers and finance can fill it in
+create or replace function public.add_financials_row()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.project_financials (project_id) values (new.id) on conflict do nothing;
+  return new;
+end;
+$$;
+create trigger projects_add_fin after insert on public.projects
+  for each row execute function public.add_financials_row();
+
+-- Create a project's tasks from a template, dated from show_start
+create or replace function public.apply_template(p_project uuid, p_template uuid)
+returns int
+language plpgsql
+security invoker
+set search_path = public
+as $$
+declare
+  v_show date;
+  n int;
+begin
+  if not public.can_edit_project(p_project) then
+    raise exception 'Not allowed';
+  end if;
+  select show_start into v_show from public.projects where id = p_project;
+  insert into public.tasks (project_id, title, due_date, sort_order)
+  select p_project, tt.title,
+         case when v_show is not null and tt.offset_days is not null then v_show + tt.offset_days end,
+         tt.sort_order
+  from public.template_tasks tt
+  where tt.template_id = p_template;
+  get diagnostics n = row_count;
+  return n;
+end;
+$$;
+
+-- Starting data. Safe to run more than once.
+
+-- First admin. Other people are given roles in the app (People page).
+insert into public.invites (email, role) values ('david@bravomedia.com', 'admin')
+on conflict (email) do update set role = excluded.role;
+
+-- Project templates: standard tasks, dated in days relative to the show/live date
+insert into public.templates (name, description) values
+  ('Trade show booth', 'Direct-to-client booth: design, exhibit house build, content, install, show, strike'),
+  ('Projection mapping', 'Site survey, content, tech plan, install, test, show'),
+  ('3D billboard', 'Anamorphic content for a digital billboard: specs, boards, animation, delivery'),
+  ('Event activation', 'Brand experience at an event: concept, build, staffing, live, wrap')
+on conflict (name) do nothing;
+
+with t as (select id from public.templates where name = 'Trade show booth')
+insert into public.template_tasks (template_id, title, offset_days, sort_order)
+select t.id, x.title, x.offset_days, x.ord from t, (values
+  ('Kickoff call and confirm scope, budget and dates', -90, 1),
+  ('Collect show rules, booth space and exhibitor deadlines', -85, 2),
+  ('Booth design concept to client', -75, 3),
+  ('Design approval from client', -60, 4),
+  ('Exhibit house quote and build schedule confirmed', -55, 5),
+  ('Order show services (power, rigging, internet, labor)', -45, 6),
+  ('Content and screen files: first round to client', -40, 7),
+  ('Content final approval', -21, 8),
+  ('Hardware, screens and media players confirmed', -21, 9),
+  ('Freight and shipping booked', -14, 10),
+  ('Crew, travel and hotel booked', -14, 11),
+  ('Certificate of insurance sent to show and venue', -10, 12),
+  ('Load-in and install', -2, 13),
+  ('Tech check and client walkthrough', -1, 14),
+  ('Show days: on-site support', 0, 15),
+  ('Strike and return freight', 3, 16),
+  ('Final invoice sent', 7, 17),
+  ('Wrap: photos, video and case study notes to marketing', 14, 18)
+) as x(title, offset_days, ord)
+where not exists (select 1 from public.template_tasks tt where tt.template_id = t.id);
+
+with t as (select id from public.templates where name = 'Projection mapping')
+insert into public.template_tasks (template_id, title, offset_days, sort_order)
+select t.id, x.title, x.offset_days, x.ord from t, (values
+  ('Kickoff and creative brief', -60, 1),
+  ('Site survey: measurements, sightlines, power, ambient light', -50, 2),
+  ('Projector and media server plan', -45, 3),
+  ('Permits and venue approvals', -40, 4),
+  ('Storyboards to client', -35, 5),
+  ('Animation first pass', -21, 6),
+  ('Client review and revisions', -14, 7),
+  ('Final render', -7, 8),
+  ('Install and alignment', -2, 9),
+  ('Night test and client sign-off', -1, 10),
+  ('Show night', 0, 11),
+  ('De-rig', 1, 12),
+  ('Final invoice sent', 7, 13),
+  ('Wrap: capture footage to marketing', 7, 14)
+) as x(title, offset_days, ord)
+where not exists (select 1 from public.template_tasks tt where tt.template_id = t.id);
+
+with t as (select id from public.templates where name = '3D billboard')
+insert into public.template_tasks (template_id, title, offset_days, sort_order)
+select t.id, x.title, x.offset_days, x.ord from t, (values
+  ('Kickoff: confirm screen specs, resolution and loop length', -30, 1),
+  ('Media owner file specs and delivery deadline confirmed', -28, 2),
+  ('Style frames and boards to client', -24, 3),
+  ('Animation first round', -16, 4),
+  ('Client notes and revisions', -10, 5),
+  ('Final files to media owner', -4, 6),
+  ('Screen test on site', -2, 7),
+  ('Flight starts', 0, 8),
+  ('Capture on-site footage', 1, 9),
+  ('Final invoice sent', 7, 10)
+) as x(title, offset_days, ord)
+where not exists (select 1 from public.template_tasks tt where tt.template_id = t.id);
+
+with t as (select id from public.templates where name = 'Event activation')
+insert into public.template_tasks (template_id, title, offset_days, sort_order)
+select t.id, x.title, x.offset_days, x.ord from t, (values
+  ('Kickoff and confirm scope, budget and dates', -60, 1),
+  ('Concept and floor plan to client', -45, 2),
+  ('Vendor quotes and bookings', -35, 3),
+  ('Content and graphics approved', -21, 4),
+  ('Staffing and run of show', -10, 5),
+  ('Certificate of insurance sent', -7, 6),
+  ('Load-in and build', -1, 7),
+  ('Event day', 0, 8),
+  ('Strike', 1, 9),
+  ('Final invoice sent', 7, 10),
+  ('Wrap: photos and recap to marketing', 10, 11)
+) as x(title, offset_days, ord)
+where not exists (select 1 from public.template_tasks tt where tt.template_id = t.id);

@@ -1,0 +1,25 @@
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { useSession } from './lib/session';
+import { Shell } from './components/Shell';
+import { Login } from './pages/Login';
+import { MyWork } from './pages/MyWork';
+import { Projects } from './pages/Projects';
+import { ProjectPage } from './pages/ProjectPage';
+import { People } from './pages/People';
+
+export function App() {
+  const { session, loading, can } = useSession();
+  if (loading) return <div className="splash" />;
+  if (!session) return <Login />;
+  return (
+    <Shell>
+      <Routes>
+        <Route path="/" element={<MyWork />} />
+        <Route path="/projects" element={<Projects />} />
+        <Route path="/projects/:id" element={<ProjectPage />} />
+        {can('managePeople') && <Route path="/people" element={<People />} />}
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </Shell>
+  );
+}
