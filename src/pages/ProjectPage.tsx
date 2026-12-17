@@ -10,6 +10,7 @@ import { Updates } from '../components/Updates';
 import { TaskPanel } from '../components/TaskPanel';
 import { Attachments } from '../components/Attachments';
 import { Board } from '../components/Board';
+import { TaskComposer, type NewTask } from '../components/TaskComposer';
 import { Avatar, DateField, EditableText, Empty, PersonSelect, StatusPill, toast } from '../components/ui';
 
 type Tab = 'tasks' | 'updates' | 'files' | 'team' | 'activity';
@@ -34,7 +35,6 @@ export function ProjectPage() {
   );
   const [tab, setTab] = useState<Tab>((params.get('tab') as Tab) || 'tasks');
   const [updateCount, setUpdateCount] = useState<number | null>(null);
-  const [newTask, setNewTask] = useState('');
   const [hideDone, setHideDone] = useState(true);
   const [taskLayout, setTaskLayout] = useState<'list' | 'board'>(() => (localStorage.getItem('task-layout') as 'list' | 'board') || 'list');
 
@@ -66,6 +66,7 @@ export function ProjectPage() {
   }, [tasks]);
   const titles = useMemo(() => Object.fromEntries(tasks.map((t) => [t.id, t.title])), [tasks]);
   const current = openId ? tasks.find((t) => t.id === openId) : undefined;
+  const team = useMemo(() => [project?.producer_id, ...members.map((m) => m.user_id)].filter(Boolean) as string[], [project?.producer_id, members]);
 
   if (project === undefined) return <div className="page" />;
   if (project === null) return <div className="page"><Empty title="Project not found">It may have been removed, or you may not have access.</Empty></div>;
@@ -80,14 +81,27 @@ export function ProjectPage() {
     const { error } = await supabase.from('tasks').update(patch).eq('id', t.id);
     if (error) toast("Couldn't save that change");
   }
-  async function addTask(e: React.FormEvent) {
-    e.preventDefault();
-    if (!newTask.trim()) return;
+  async function addTask(n: NewTask): Promise<boolean> {
     const sort = (tasks.at(-1)?.sort_order ?? 0) + 1;
-    const { data, error } = await supabase.from('tasks').insert({ project_id: project!.id, title: newTask.trim(), sort_order: sort }).select('*').single();
-    if (error || !data) return toast("Couldn't add the task");
-    setTasks((ts) => [...ts, data as Task]);
-    setNewTask('');
+    const { subtasks, ...fields } = n;
+    const { data, error } = await supabase.from('tasks').insert({ project_id: project!.id, sort_order: sort, ...fields }).select('*').single();
+    if (error || !data) {
+      toast("Couldn't add the task");
+      return false;
+    }
+    const added: Task[] = [data as Task];
+    if (subtasks.length) {
+      const { data: kids, error: e2 } = await supabase
+        .from('tasks')
+        .insert(subtasks.map((title, i) => ({ project_id: project!.id, parent_id: data.id, title, sort_order: i + 1, assignee_id: n.assignee_id })))
+        .select('*');
+      if (e2) toast("Added the task, but couldn't add its subtasks");
+      else added.push(...((kids as Task[]) ?? []));
+    }
+    setTasks((ts) => [...ts, ...added]);
+    if (n.status === 'done') setHideDone(false);
+    toast(`Added "${n.title}"`, { label: 'Open', run: () => openTask(data.id) });
+    return true;
   }
   async function addSubtask(parent: Task, title: string) {
     const kids = subs[parent.id] ?? [];
@@ -210,6 +224,12 @@ export function ProjectPage() {
         </div>
       )}
 
+      {tab === 'tasks' && taskLayout === 'board' && canAddTask && (
+        <div className="card composer-card">
+          <TaskComposer project={project} people={people} team={team} onAdd={addTask} />
+        </div>
+      )}
+
       {tab === 'tasks' && taskLayout === 'board' && (
         <Board<Task, TaskStatus>
           columns={[
@@ -256,10 +276,7 @@ export function ProjectPage() {
               />
             ))}
             {canAddTask && (
-              <form className="task add-task" onSubmit={addTask}>
-                <span className="check ghost">+</span>
-                <input value={newTask} onChange={(e) => setNewTask(e.target.value)} placeholder="Add a task" />
-              </form>
+              <TaskComposer project={project} people={people} team={team} onAdd={addTask} />
             )}
             {!canAddTask && visibleTasks.length === 0 && <div className="task muted">No open tasks.</div>}
           </div>
