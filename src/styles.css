@@ -459,3 +459,40 @@ a.stat:hover { box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08); }
 .consent strong { color: var(--text); }
 .consent-actions { display: flex; gap: 10px; width: 100%; margin: 4px 0 8px; }
 .consent-actions .button { flex: 1; justify-content: center; }
+
+/* Task composer: "Add a task" that grows into a full form */
+.composer { position: relative; }
+.composer.is-open { background: var(--surface-2); }
+.composer .add-task .button.small { padding: 4px 12px; font-size: 13px; }
+.composer-body { padding: 0 14px 12px 44px; display: flex; flex-direction: column; gap: 8px; }
+.composer-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.composer-chip { display: inline-flex; align-items: center; gap: 2px; border: 1px solid var(--line-strong); background: var(--surface); border-radius: 999px; font-size: 13px; color: var(--text-2); padding: 3px 10px; }
+.composer-chip > button:first-child { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; font: inherit; color: inherit; cursor: pointer; padding: 0; }
+.composer-chip .chip-x { background: none; border: 0; color: inherit; cursor: pointer; padding: 0 0 0 4px; }
+.composer-chip.set { color: var(--text); border-color: var(--text-3); }
+.composer-chip.active, .composer-chip:hover { border-color: var(--accent); }
+.composer-hint { margin-left: auto; }
+.composer-pop {
+  position: absolute; z-index: 30; left: 44px; top: calc(100% - 6px); min-width: 240px; max-height: 320px; overflow: auto;
+  background: var(--surface); border: 1px solid var(--line-strong); border-radius: 12px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16); padding: 6px;
+  display: flex; flex-direction: column;
+}
+.composer-pop > button { display: flex; align-items: center; gap: 8px; background: none; border: 0; font: inherit; color: var(--text); text-align: left; padding: 7px 10px; border-radius: 8px; cursor: pointer; }
+.composer-pop > button > .muted { margin-left: auto; }
+.composer-pop > button:hover { background: var(--surface-2); }
+.composer-pop > button.on { background: var(--accent-soft); color: var(--accent); }
+.composer-pop > button.sep { margin-top: 6px; position: relative; }
+.composer-pop > button.sep::before { content: ''; position: absolute; left: 10px; right: 10px; top: -4px; border-top: 1px solid var(--line); }
+.composer-pick { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; border-top: 1px solid var(--line); margin-top: 4px; font-size: 14px; }
+.composer textarea.composer-text { width: 100%; resize: vertical; border: 1px solid var(--line-strong); background: var(--surface); border-radius: 10px; padding: 8px 10px; font: inherit; }
+.avatar-blank { width: 20px; height: 20px; border-radius: 50%; border: 1.5px dashed var(--text-3); flex: none; }
+.prio { width: 8px; height: 8px; border-radius: 50%; background: var(--line-strong); display: inline-block; flex: none; }
+.prio-1 { background: #8e8e93; }
+.prio-2 { background: #ff9f0a; }
+.prio-3 { background: #ff3b30; }
+.composer-card { margin-bottom: 12px; overflow: visible; }
+@media (max-width: 720px) {
+  .composer-body { padding-left: 14px; }
+  .composer-hint { display: none; }
+  .composer-pop { position: static; min-width: 0; max-height: none; box-shadow: none; }
+}
