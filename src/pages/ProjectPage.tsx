@@ -53,9 +53,8 @@ export function ProjectPage() {
   }, [tab, id]);
 
   const role = me?.role;
-  const isOn = !!me && (project?.producer_id === me.id || members.some((m) => m.user_id === me.id));
-  const canEdit = role === 'admin' || (role === 'producer' && isOn);
-  const canAddTask = canEdit || (role === 'member' && isOn);
+  const canEdit = !!role && role !== 'freelancer';
+  const canAddTask = canEdit;
 
   const topLevel = useMemo(() => tasks.filter((t) => !t.parent_id), [tasks]);
   const visibleTasks = useMemo(() => (hideDone ? topLevel.filter((t) => t.status !== 'done') : topLevel), [topLevel, hideDone]);
@@ -163,7 +162,7 @@ export function ProjectPage() {
       <div className="facts card">
         <Fact label="Producer">
           {canEdit ? (
-            <PersonSelect people={people.filter((p) => p.role === 'producer' || p.role === 'admin')} value={project.producer_id} onChange={(v) => save({ producer_id: v })} placeholder="None yet" />
+            <PersonSelect people={people.filter((p) => p.role !== 'freelancer')} value={project.producer_id} onChange={(v) => save({ producer_id: v })} placeholder="None yet" />
           ) : (
             <span className="inline-person"><Avatar person={producer} size={20} /> {producer ? displayName(producer) : 'None yet'}</span>
           )}

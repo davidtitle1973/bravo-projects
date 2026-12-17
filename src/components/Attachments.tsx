@@ -113,7 +113,7 @@ export function Attachments({ projectId, taskId, showTask, taskTitles }: { proje
         <ul className="file-list">
           {items.map((a) => {
             const who = people.find((p) => p.id === a.uploaded_by);
-            const canRemove = me && (me.id === a.uploaded_by || me.role === 'admin' || me.role === 'producer');
+            const canRemove = me && (me.id === a.uploaded_by || me.role !== 'freelancer');
             return (
               <li key={a.id}>
                 <button className="file" onClick={() => open(a)}>
