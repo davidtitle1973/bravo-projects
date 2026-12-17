@@ -1337,3 +1337,43 @@ revoke all on function public.deliver_email() from public;
 do $$ begin
   if exists (select 1 from pg_roles where rolname = 'anon') then execute 'revoke all on function public.deliver_email() from anon, authenticated'; end if;
 end $$;
+
+-- pg_net only accepts the exact Content-Type "application/json"; the charset suffix made every
+-- Slack send fail (and, since one cron job runs both, blocked the email digest too).
+create or replace function public.deliver_slack()
+returns integer language plpgsql security definer set search_path = public, extensions as $$
+declare
+  tok text := public.app_secret('slack_bot_token');
+  r record;
+  sent integer := 0;
+  lines text;
+begin
+  if tok is null then return 0; end if;
+  for r in
+    select pr.id, pr.slack_user_id, array_agg(n.id order by n.created_at) as ids
+    from notifications n join profiles pr on pr.id = n.user_id
+    where n.read_at is null and n.slacked_at is null and pr.active and pr.notify_slack and pr.slack_user_id is not null
+      and n.created_at < now() - interval '2 minutes'
+      and n.created_at > now() - interval '1 day'
+    group by pr.id
+  loop
+    select string_agg(format('• <%s|%s>%s', public.app_link(n.project_id, n.task_id),
+                             replace(replace(replace(n.title, '&', '&amp;'), '<', '&lt;'), '>', '&gt;'),
+                             coalesce(E'\n   _' || replace(replace(replace(left(n.body, 140), '&', '&amp;'), '<', '&lt;'), '>', '&gt;') || '_', '')),
+                      E'\n' order by n.created_at)
+    into lines from notifications n where n.id = any (r.ids);
+
+    perform net.http_post(
+      url := 'https://slack.com/api/chat.postMessage',
+      headers := jsonb_build_object('Authorization', 'Bearer ' || tok, 'Content-Type', 'application/json'),
+      body := jsonb_build_object('channel', r.slack_user_id, 'text', lines, 'unfurl_links', false)
+    );
+    update notifications set slacked_at = now() where id = any (r.ids);
+    sent := sent + 1;
+  end loop;
+  return sent;
+end $$;
+revoke all on function public.deliver_slack() from public;
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'anon') then execute 'revoke all on function public.deliver_slack() from anon, authenticated'; end if;
+end $$;
