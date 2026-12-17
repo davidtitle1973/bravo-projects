@@ -10,6 +10,7 @@ import { Updates } from '../components/Updates';
 import { TaskPanel } from '../components/TaskPanel';
 import { Attachments } from '../components/Attachments';
 import { Board } from '../components/Board';
+import { ProjectOverview } from '../components/ProjectOverview';
 import { TaskComposer, type NewTask } from '../components/TaskComposer';
 import { Avatar, DateField, EditableText, Empty, PersonSelect, StatusPill, toast } from '../components/ui';
 
@@ -204,6 +205,8 @@ export function ProjectPage() {
         <EditableText value={project.summary} onSave={(v) => save({ summary: v || null })} disabled={!canEdit} placeholder="Add a short summary of the job" multiline />
       </div>
 
+      <ProjectOverview value={project.overview} onSave={(v) => save({ overview: v || null })} disabled={!canEdit} />
+
       <div className="tabs" role="tablist">
         {(['tasks', 'updates', 'files', 'team', 'activity'] as Tab[]).map((t) => (
           <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'active' : ''} onClick={() => setTab(t)}>
@@ -378,7 +381,7 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
 const FIELD_LABEL: Record<string, string> = {
   name: 'name', status: 'status', producer_id: 'producer', venue: 'venue', city: 'city', load_in_date: 'load-in',
   show_start: 'show start', show_end: 'show end', strike_date: 'strike', drive_folder_url: 'Drive folder',
-  hubspot_deal_id: 'HubSpot deal', summary: 'summary', agency_partner: 'agency partner', title: 'title',
+  hubspot_deal_id: 'HubSpot deal', summary: 'summary', overview: 'overview', agency_partner: 'agency partner', title: 'title',
   assignee_id: 'assignee', due_date: 'due date', priority: 'priority', notes: 'notes',
 };
 

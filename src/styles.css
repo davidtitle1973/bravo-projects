@@ -496,3 +496,34 @@ a.stat:hover { box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08); }
   .composer-hint { display: none; }
   .composer-pop { position: static; min-width: 0; max-height: none; box-shadow: none; }
 }
+
+/* Project overview */
+.overview { margin: 20px 0 0; padding: 14px 18px 12px; }
+.ov-head { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+.ov-head h2 { font-size: 13px; font-weight: 600; color: var(--text-2); margin: 0; flex: 1; letter-spacing: 0.01em; }
+.ov-head .link-button { padding: 2px 0; }
+.ov-actions { display: flex; gap: 16px; }
+.link-button.strong { font-weight: 600; }
+.ov-body { font-size: 14px; line-height: 1.5; position: relative; }
+.ov-body.clamped { max-height: 300px; overflow: hidden; }
+.ov-body.clamped::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 56px; background: linear-gradient(to bottom, transparent, var(--surface)); pointer-events: none; }
+.ov-row { display: grid; grid-template-columns: 132px 1fr; gap: 12px; padding: 7px 0; }
+.ov-row + .ov-row { border-top: 1px solid var(--line); }
+.ov-label { color: var(--text-2); font-size: 13px; padding-top: 1px; }
+.ov-value { min-width: 0; overflow-wrap: anywhere; }
+.ov-items { margin: 2px 0 0; padding-left: 18px; }
+.ov-value > span + .ov-items { margin-top: 4px; }
+.ov-items li { margin: 2px 0; }
+.ov-items li::marker { color: var(--text-3); }
+.ov-para { margin: 6px 0; color: var(--text); }
+.ov-unconfirmed { font-size: 12px; color: var(--text-2); background: var(--line); border-radius: 5px; padding: 0 5px; white-space: nowrap; }
+.ov-more { padding: 8px 0 2px; }
+.ov-edit { width: 100%; box-sizing: border-box; min-height: 220px; font: 13px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text); background: var(--bg, transparent); border: 1px solid var(--line-strong); border-radius: 8px; padding: 10px 12px; resize: vertical; }
+.ov-edit:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.ov-tip { margin: 6px 0 0; font-size: 12px; color: var(--text-3); }
+.ov-empty { display: block; width: 100%; text-align: left; background: none; border: 0; font: inherit; font-size: 14px; color: var(--text-3); padding: 6px 0 4px; cursor: pointer; }
+.ov-empty:hover { color: var(--text-2); }
+@media (max-width: 720px) {
+  .overview { padding: 12px 14px 10px; }
+  .ov-row { grid-template-columns: 1fr; gap: 2px; }
+}

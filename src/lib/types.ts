@@ -36,6 +36,7 @@ export interface Project {
   drive_folder_url: string | null;
   hubspot_deal_id: string | null;
   summary: string | null;
+  overview: string | null;
   custom: Record<string, unknown>;
   updated_at: string;
   clients?: Client | null;
