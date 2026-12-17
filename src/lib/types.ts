@@ -80,6 +80,17 @@ export interface Attachment {
   created_at: string;
 }
 
+export interface SavedView {
+  id: string;
+  user_id: string;
+  page: 'projects' | 'schedule' | 'tasks';
+  name: string;
+  config: Record<string, unknown>;
+  shared: boolean;
+  sort_order: number;
+  created_at: string;
+}
+
 export interface Notification {
   id: string;
   user_id: string;

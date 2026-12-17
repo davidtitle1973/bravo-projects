@@ -21,6 +21,8 @@ Staff sign in with their Bravo Google account. No Claude account is needed.
 - Schedule: a timeline of every open job (production window, show days, load-in/strike, today line) and a month calendar with show days and task due dates
 - "Add to my calendar": a private feed for Google or Apple Calendar with your projects' dates and your tasks
 - Phone: bottom tab bar
+- Board layout for projects (columns by status) and for tasks (To do, Doing, Blocked, Done) with drag and drop and Undo
+- Filters (text, producer, client, time window, complete) and saved views, private or shared with the team
 - People (admins): set roles, turn off access, invite freelancers
 - ⌘K to find any project; works on a phone; installs to the home screen
 

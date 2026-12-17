@@ -2,13 +2,14 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useSession } from '../lib/session';
-import type { Activity, Project, ProjectStatus, Task } from '../lib/types';
+import type { Activity, Project, ProjectStatus, Task, TaskStatus } from '../lib/types';
 import { STATUS_LABEL, STATUS_ORDER } from '../lib/types';
 import { displayName, relativeTime, shortDate } from '../lib/format';
 import { TaskRow } from '../components/TaskRow';
 import { Updates } from '../components/Updates';
 import { TaskPanel } from '../components/TaskPanel';
 import { Attachments } from '../components/Attachments';
+import { Board } from '../components/Board';
 import { Avatar, DateField, EditableText, Empty, PersonSelect, StatusPill, toast } from '../components/ui';
 
 type Tab = 'tasks' | 'updates' | 'files' | 'team' | 'activity';
@@ -35,6 +36,7 @@ export function ProjectPage() {
   const [updateCount, setUpdateCount] = useState<number | null>(null);
   const [newTask, setNewTask] = useState('');
   const [hideDone, setHideDone] = useState(true);
+  const [taskLayout, setTaskLayout] = useState<'list' | 'board'>(() => (localStorage.getItem('task-layout') as 'list' | 'board') || 'list');
 
   useEffect(() => {
     if (!id) return;
@@ -198,6 +200,49 @@ export function ProjectPage() {
       </div>
 
       {tab === 'tasks' && (
+        <div className="tasks-bar">
+          <div className="segmented small" role="tablist" aria-label="Task layout">
+            {(['list', 'board'] as const).map((l) => (
+              <button key={l} className={taskLayout === l ? 'on' : ''} onClick={() => (setTaskLayout(l), localStorage.setItem('task-layout', l))}>
+                {l === 'list' ? 'List' : 'Board'}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {tab === 'tasks' && taskLayout === 'board' && (
+        <Board<Task, TaskStatus>
+          columns={[
+            { key: 'todo', label: 'To do' },
+            { key: 'doing', label: 'Doing', className: 'status-in_production' },
+            { key: 'blocked', label: 'Blocked', className: 'col-blocked' },
+            { key: 'done', label: 'Done', className: 'status-live' },
+          ]}
+          items={topLevel}
+          columnOf={(t) => t.status}
+          canMove={(t) => canEdit || t.assignee_id === me?.id}
+          onMove={(t, status) => updateTask(t, { status })}
+          renderCard={(t) => {
+            const who = people.find((p) => p.id === t.assignee_id);
+            const kids = subs[t.id];
+            return (
+              <button className="pcard as-button" onClick={() => openTask(t.id)}>
+                <span className="pcard-name">{t.title}</span>
+                <span className="pcard-foot">
+                  <span className={`muted small ${t.status !== 'done' && t.due_date && t.due_date < new Date().toISOString().slice(0, 10) ? 'late' : ''}`}>
+                    {shortDate(t.due_date)}
+                    {kids ? ` · ${kids.filter((k) => k.status === 'done').length}/${kids.length}` : ''}
+                  </span>
+                  {who && <Avatar person={who} size={20} />}
+                </span>
+              </button>
+            );
+          }}
+        />
+      )}
+
+      {tab === 'tasks' && taskLayout === 'list' && (
         <section>
           <div className="card list">
             {visibleTasks.map((t) => (

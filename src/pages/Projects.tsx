@@ -2,16 +2,27 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useSession } from '../lib/session';
-import type { Project, ProjectStatus } from '../lib/types';
+import type { Project, ProjectStatus, SavedView } from '../lib/types';
 import { STATUS_LABEL, STATUS_ORDER } from '../lib/types';
 import { dateRange, displayName } from '../lib/format';
 import { Avatar, Empty, Modal, StatusPill, toast } from '../components/ui';
+import { Board } from '../components/Board';
+import { applyFilters, isDefault, WHEN_LABEL, type ProjectFilters } from '../lib/views';
 
 export function Projects() {
-  const { people, can } = useSession();
+  const { me, people, can } = useSession();
   const [projects, setProjects] = useState<Project[] | null>(null);
-  const [showDone, setShowDone] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [filters, setFilters] = useState<ProjectFilters>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('projects-filters') ?? '{}');
+    } catch {
+      return {};
+    }
+  });
+  const [views, setViews] = useState<SavedView[]>([]);
+  const [activeView, setActiveView] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     supabase
@@ -19,29 +30,97 @@ export function Projects() {
       .select('*, clients(id,name)')
       .order('show_start', { ascending: true, nullsFirst: false })
       .then(({ data }) => setProjects((data as Project[]) ?? []));
+    supabase
+      .from('saved_views')
+      .select('*')
+      .eq('page', 'projects')
+      .order('sort_order')
+      .order('created_at')
+      .then(({ data }) => setViews((data as SavedView[]) ?? []));
   }, []);
+  useEffect(() => localStorage.setItem('projects-filters', JSON.stringify(filters)), [filters]);
+
+  const set = (patch: Partial<ProjectFilters>) => {
+    setFilters((f) => ({ ...f, ...patch }));
+    setActiveView(null);
+  };
+  const layout = filters.layout ?? 'list';
+  const shown = useMemo(() => applyFilters(projects ?? [], filters, me?.id), [projects, filters, me]);
+  const clients = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const p of projects ?? []) if (p.clients) m.set(p.clients.id, p.clients.name);
+    return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  }, [projects]);
+  const producers = people.filter((p) => p.active && (p.role === 'producer' || p.role === 'admin'));
 
   const grouped = useMemo(() => {
     const m = new Map<ProjectStatus, Project[]>();
     for (const s of STATUS_ORDER) m.set(s, []);
-    for (const p of projects ?? []) m.get(p.status)?.push(p);
+    for (const p of shown) m.get(p.status)?.push(p);
     return m;
-  }, [projects]);
+  }, [shown]);
+  const visible = STATUS_ORDER.filter((s) => filters.showDone || s !== 'complete');
 
-  const visible = STATUS_ORDER.filter((s) => showDone || s !== 'complete');
+  function canMove(p: Project) {
+    if (!me) return false;
+    return me.role === 'admin' || (me.role === 'producer' && p.producer_id === me.id);
+  }
+  async function move(p: Project, status: ProjectStatus) {
+    setProjects((ps) => ps?.map((x) => (x.id === p.id ? { ...x, status } : x)) ?? null);
+    const { data, error } = await supabase.from('projects').update({ status }).eq('id', p.id).select('id');
+    if (error || !data?.length) {
+      setProjects((ps) => ps?.map((x) => (x.id === p.id ? { ...x, status: p.status } : x)) ?? null);
+      return toast("You can't change that project's status");
+    }
+    toast(`${p.name} moved to ${STATUS_LABEL[status]}`, { label: 'Undo', run: () => move({ ...p, status }, p.status) });
+  }
+
+  function applyView(v: SavedView) {
+    setFilters({ ...(v.config as ProjectFilters) });
+    setActiveView(v.id);
+  }
+  async function saveView(name: string, shared: boolean) {
+    const { data, error } = await supabase
+      .from('saved_views')
+      .insert({ page: 'projects', name, shared, config: filters, sort_order: views.length })
+      .select('*')
+      .single();
+    if (error || !data) return toast("Couldn't save that view");
+    setViews((vs) => [...vs, data as SavedView]);
+    setActiveView((data as SavedView).id);
+    setSaving(false);
+  }
+  async function deleteView(v: SavedView) {
+    setViews((vs) => vs.filter((x) => x.id !== v.id));
+    if (activeView === v.id) setActiveView(null);
+    const { error } = await supabase.from('saved_views').delete().eq('id', v.id);
+    if (error) return setViews((vs) => [...vs, v]);
+    toast(`Removed "${v.name}"`, {
+      label: 'Undo',
+      run: async () => {
+        const { id: _i, created_at: _c, ...rest } = v;
+        const { data } = await supabase.from('saved_views').insert(rest).select('*').single();
+        if (data) setViews((vs) => [...vs, data as SavedView]);
+      },
+    });
+  }
 
   return (
-    <div className="page">
+    <div className={`page ${layout === 'board' ? 'wide' : ''}`}>
       <header className="page-header">
         <div>
           <h1>Projects</h1>
           <p className="subtitle">Booked work only. Leads and pipeline stay in HubSpot.</p>
         </div>
         <div className="header-actions">
-          <label className="toggle">
-            <input type="checkbox" checked={showDone} onChange={(e) => setShowDone(e.target.checked)} />
-            Show complete
-          </label>
+          <div className="segmented" role="tablist" aria-label="Layout">
+            <button className={layout === 'list' ? 'on' : ''} onClick={() => setFilters((f) => ({ ...f, layout: 'list' }))}>
+              List
+            </button>
+            <button className={layout === 'board' ? 'on' : ''} onClick={() => setFilters((f) => ({ ...f, layout: 'board' }))}>
+              Board
+            </button>
+          </div>
           {can('createProject') && (
             <button className="button primary" onClick={() => setCreating(true)}>
               New project
@@ -50,42 +129,166 @@ export function Projects() {
         </div>
       </header>
 
-      {projects !== null && projects.length === 0 && (
-        <Empty title="No projects yet">Projects appear here once work is booked.</Empty>
+      <div className="views-row">
+        <button className={`chip ${activeView === null && isDefault(filters) ? 'on' : ''}`} onClick={() => (setFilters((f) => ({ layout: f.layout })), setActiveView(null))}>
+          All open
+        </button>
+        <button className={`chip ${activeView === null && filters.producer === 'me' && !filters.q && !filters.client && !filters.when ? 'on' : ''}`} onClick={() => (setFilters((f) => ({ layout: f.layout, producer: 'me' })), setActiveView(null))}>
+          I'm producing
+        </button>
+        <button className={`chip ${activeView === null && filters.when === 'next30' && !filters.producer && !filters.q && !filters.client ? 'on' : ''}`} onClick={() => (setFilters((f) => ({ layout: f.layout, when: 'next30' })), setActiveView(null))}>
+          Next 30 days
+        </button>
+        {views.map((v) => (
+          <span key={v.id} className={`chip ${activeView === v.id ? 'on' : ''}`}>
+            <button onClick={() => applyView(v)}>
+              {v.name}
+              {v.shared && <span className="chip-shared" title="Shared with the team"> · team</span>}
+            </button>
+            {v.user_id === me?.id && (
+              <button className="chip-x" aria-label={`Remove ${v.name}`} onClick={() => deleteView(v)}>
+                ×
+              </button>
+            )}
+          </span>
+        ))}
+        {!isDefault(filters) && !activeView && (
+          <button className="link-button" onClick={() => setSaving(true)}>
+            Save view
+          </button>
+        )}
+      </div>
+
+      <div className="filters">
+        <input className="filter-search" type="search" placeholder="Filter by name, client, venue" value={filters.q ?? ''} onChange={(e) => set({ q: e.target.value })} />
+        <select className={`select ${filters.producer ? 'set' : ''}`} value={filters.producer ?? ''} onChange={(e) => set({ producer: e.target.value })}>
+          <option value="">Any producer</option>
+          <option value="me">Me</option>
+          {producers.map((p) => (
+            <option key={p.id} value={p.id}>
+              {displayName(p)}
+            </option>
+          ))}
+        </select>
+        <select className={`select ${filters.client ? 'set' : ''}`} value={filters.client ?? ''} onChange={(e) => set({ client: e.target.value })}>
+          <option value="">Any client</option>
+          {clients.map(([id, name]) => (
+            <option key={id} value={id}>
+              {name}
+            </option>
+          ))}
+        </select>
+        <select className={`select ${filters.when ? 'set' : ''}`} value={filters.when ?? ''} onChange={(e) => set({ when: e.target.value as ProjectFilters['when'] })}>
+          {Object.entries(WHEN_LABEL).map(([k, v]) => (
+            <option key={k} value={k}>
+              {v}
+            </option>
+          ))}
+        </select>
+        <label className="toggle">
+          <input type="checkbox" checked={!!filters.showDone} onChange={(e) => set({ showDone: e.target.checked })} />
+          Show complete
+        </label>
+        {!isDefault(filters) && (
+          <button className="link-button" onClick={() => (setFilters((f) => ({ layout: f.layout })), setActiveView(null))}>
+            Clear
+          </button>
+        )}
+      </div>
+
+      {projects !== null && projects.length === 0 && <Empty title="No projects yet">Projects appear here once work is booked.</Empty>}
+      {projects !== null && projects.length > 0 && shown.length === 0 && <Empty title="Nothing matches">Try clearing a filter.</Empty>}
+
+      {layout === 'board' && shown.length > 0 && (
+        <Board<Project, ProjectStatus>
+          columns={visible.map((s) => ({ key: s, label: STATUS_LABEL[s], className: `status-${s}` }))}
+          items={shown}
+          columnOf={(p) => p.status}
+          canMove={canMove}
+          onMove={move}
+          renderCard={(p) => {
+            const producer = people.find((x) => x.id === p.producer_id);
+            return (
+              <Link to={`/projects/${p.id}`} className="pcard" draggable={false}>
+                <span className="pcard-name">{p.name}</span>
+                {p.clients?.name && <span className="muted small">{p.clients.name}</span>}
+                <span className="pcard-foot">
+                  <span className="muted small">{dateRange(p.show_start, p.show_end) || 'No dates'}</span>
+                  <Avatar person={producer} size={20} />
+                </span>
+              </Link>
+            );
+          }}
+        />
       )}
 
-      {visible.map((status) => {
-        const list = grouped.get(status) ?? [];
-        if (list.length === 0) return null;
-        return (
-          <section key={status} className="group">
-            <h3>
-              {STATUS_LABEL[status]} <span className="count">{list.length}</span>
-            </h3>
-            <div className="card list">
-              {list.map((p) => {
-                const producer = people.find((x) => x.id === p.producer_id);
-                return (
-                  <Link key={p.id} to={`/projects/${p.id}`} className="project-row">
-                    <div className="project-main">
-                      <span className="project-name">{p.name}</span>
-                      <span className="muted">{[p.clients?.name, p.venue || p.city].filter(Boolean).join(' · ')}</span>
-                    </div>
-                    <span className="project-dates">{dateRange(p.show_start, p.show_end)}</span>
-                    <StatusPill status={p.status} />
-                    <span className="project-producer" title={producer ? `Producer: ${displayName(producer)}` : 'No producer'}>
-                      <Avatar person={producer} size={24} />
-                    </span>
-                  </Link>
-                );
-              })}
-            </div>
-          </section>
-        );
-      })}
+      {layout === 'list' &&
+        visible.map((status) => {
+          const list = grouped.get(status) ?? [];
+          if (list.length === 0) return null;
+          return (
+            <section key={status} className="group">
+              <h3>
+                {STATUS_LABEL[status]} <span className="count">{list.length}</span>
+              </h3>
+              <div className="card list">
+                {list.map((p) => {
+                  const producer = people.find((x) => x.id === p.producer_id);
+                  return (
+                    <Link key={p.id} to={`/projects/${p.id}`} className="project-row">
+                      <div className="project-main">
+                        <span className="project-name">{p.name}</span>
+                        <span className="muted">{[p.clients?.name, p.venue || p.city].filter(Boolean).join(' · ')}</span>
+                      </div>
+                      <span className="project-dates">{dateRange(p.show_start, p.show_end)}</span>
+                      <StatusPill status={p.status} />
+                      <span className="project-producer" title={producer ? `Producer: ${displayName(producer)}` : 'No producer'}>
+                        <Avatar person={producer} size={24} />
+                      </span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </section>
+          );
+        })}
 
       {creating && <NewProject onClose={() => setCreating(false)} />}
+      {saving && <SaveView onSave={saveView} onClose={() => setSaving(false)} />}
     </div>
+  );
+}
+
+function SaveView({ onSave, onClose }: { onSave: (name: string, shared: boolean) => void; onClose: () => void }) {
+  const [name, setName] = useState('');
+  const [shared, setShared] = useState(false);
+  return (
+    <Modal title="Save this view" onClose={onClose}>
+      <form
+        className="form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (name.trim()) onSave(name.trim(), shared);
+        }}
+      >
+        <label>
+          Name
+          <input autoFocus value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="e.g. Simon's shows this quarter" />
+        </label>
+        <label className="toggle">
+          <input type="checkbox" checked={shared} onChange={(e) => setShared(e.target.checked)} />
+          Share with the team
+        </label>
+        <div className="form-actions">
+          <button type="button" className="button" onClick={onClose}>
+            Cancel
+          </button>
+          <button className="button primary" disabled={!name.trim()}>
+            Save
+          </button>
+        </div>
+      </form>
+    </Modal>
   );
 }
 
