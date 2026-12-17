@@ -237,3 +237,9 @@ input:focus, textarea:focus, .select:focus { outline: none; border-color: var(--
   .project-dates, .task .select { display: none; }
   .date-input.compact { width: 110px; }
 }
+
+/* OAuth consent (connecting Claude) */
+.consent { max-width: 400px; }
+.consent strong { color: var(--text); }
+.consent-actions { display: flex; gap: 10px; width: 100%; margin: 4px 0 8px; }
+.consent-actions .button { flex: 1; justify-content: center; }

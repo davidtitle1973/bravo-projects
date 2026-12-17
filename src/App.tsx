@@ -6,11 +6,13 @@ import { MyWork } from './pages/MyWork';
 import { Projects } from './pages/Projects';
 import { ProjectPage } from './pages/ProjectPage';
 import { People } from './pages/People';
+import { OAuthConsent } from './pages/OAuthConsent';
 
 export function App() {
   const { session, loading, can } = useSession();
   if (loading) return <div className="splash" />;
   if (!session) return <Login />;
+  if (window.location.pathname === '/oauth/consent') return <OAuthConsent />;
   return (
     <Shell>
       <Routes>
