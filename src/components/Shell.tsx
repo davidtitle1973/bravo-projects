@@ -4,11 +4,12 @@ import { supabase } from '../lib/supabase';
 import { useSession } from '../lib/session';
 import { displayName } from '../lib/format';
 import { ROLE_LABEL } from '../lib/types';
-import { Avatar } from './ui';
+import { Avatar, Modal, toast } from './ui';
 import { useUnread } from '../lib/inbox';
 
 export function Shell({ children }: { children: ReactNode }) {
-  const { me, can } = useSession();
+  const { me, can, refreshPeople } = useSession();
+  const [settings, setSettings] = useState(false);
   const [finder, setFinder] = useState(false);
   const unread = useUnread();
 
@@ -46,8 +47,10 @@ export function Shell({ children }: { children: ReactNode }) {
           {can('managePeople') && <NavLink to="/people">People</NavLink>}
         </nav>
         <div className="me">
-          <Avatar person={me} size={28} />
-          <div>
+          <button className="me-button" onClick={() => setSettings(true)} aria-label="Your settings">
+            <Avatar person={me} size={28} />
+          </button>
+          <div className="me-text" onClick={() => setSettings(true)}>
             <div className="me-name">{displayName(me)}</div>
             <div className="me-role">{me ? ROLE_LABEL[me.role] : ''}</div>
           </div>
@@ -58,7 +61,51 @@ export function Shell({ children }: { children: ReactNode }) {
       </aside>
       <main className="content">{children}</main>
       {finder && <Finder onClose={() => setFinder(false)} />}
+      {settings && me && (
+        <Modal title="Notifications" onClose={() => setSettings(false)}>
+          <p className="muted small">Mentions, new assignments, updates on your tasks, and tasks due tomorrow or overdue. Anything you've already seen in the Inbox isn't sent again.</p>
+          <div className="settings-list">
+            <Toggle
+              label="Email"
+              detail={me.email}
+              on={me.notify_email !== false}
+              onChange={async (v) => {
+                const { error } = await supabase.from('profiles').update({ notify_email: v }).eq('id', me.id);
+                if (error) return toast("Couldn't save that");
+                await refreshPeople();
+              }}
+            />
+            <Toggle
+              label="Slack"
+              detail={me.slack_user_id ? 'Direct message from the Bravo Projects app' : 'Connects automatically once Slack is set up'}
+              on={me.notify_slack !== false}
+              onChange={async (v) => {
+                const { error } = await supabase.from('profiles').update({ notify_slack: v }).eq('id', me.id);
+                if (error) return toast("Couldn't save that");
+                await refreshPeople();
+              }}
+            />
+          </div>
+          <div className="form-actions">
+            <button className="button" onClick={() => setSettings(false)}>
+              Done
+            </button>
+          </div>
+        </Modal>
+      )}
     </div>
+  );
+}
+
+function Toggle({ label, detail, on, onChange }: { label: string; detail: string; on: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label className="setting">
+      <span className="setting-main">
+        <span>{label}</span>
+        <span className="muted small">{detail}</span>
+      </span>
+      <input type="checkbox" className="switch" role="switch" checked={on} onChange={(e) => onChange(e.target.checked)} />
+    </label>
   );
 }
 

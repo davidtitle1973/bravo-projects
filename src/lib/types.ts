@@ -9,6 +9,9 @@ export interface Profile {
   avatar_url: string | null;
   role: Role;
   active: boolean;
+  notify_email?: boolean;
+  notify_slack?: boolean;
+  slack_user_id?: string | null;
 }
 
 export interface Client {
