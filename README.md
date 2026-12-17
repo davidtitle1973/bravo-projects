@@ -23,6 +23,8 @@ Staff sign in with their Bravo Google account. No Claude account is needed.
 - Phone: bottom tab bar
 - Board layout for projects (columns by status) and for tasks (To do, Doing, Blocked, Done) with drag and drop and Undo
 - Filters (text, producer, client, time window, complete) and saved views, private or shared with the team
+- Overview: counts by status, overdue/blocked/due-this-week, next 30 days on site, workload per person, and jobs missing a producer, client, show date or Drive folder
+- Automations an admin can switch on or off: status changes reach the team, blocked tasks reach the producer, last subtask done, wrap checklist, and (off by default) date-driven Install/Live/Wrap moves
 - People (admins): set roles, turn off access, invite freelancers
 - ⌘K to find any project; works on a phone; installs to the home screen
 

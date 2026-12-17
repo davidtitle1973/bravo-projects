@@ -39,6 +39,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <NavLink to="/" end>
             My Work
           </NavLink>
+          {me && me.role !== 'freelancer' && <NavLink to="/overview">Overview</NavLink>}
           <NavLink to="/inbox" className="nav-inbox">
             Inbox
             {unread > 0 && <span className="badge" aria-label={`${unread} unread`}>{unread > 99 ? '99+' : unread}</span>}
