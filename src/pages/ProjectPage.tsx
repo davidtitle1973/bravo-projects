@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useSession } from '../lib/session';
@@ -7,9 +7,11 @@ import { STATUS_LABEL, STATUS_ORDER } from '../lib/types';
 import { displayName, relativeTime, shortDate } from '../lib/format';
 import { TaskRow } from '../components/TaskRow';
 import { Updates } from '../components/Updates';
+import { TaskPanel } from '../components/TaskPanel';
+import { Attachments } from '../components/Attachments';
 import { Avatar, DateField, EditableText, Empty, PersonSelect, StatusPill, toast } from '../components/ui';
 
-type Tab = 'tasks' | 'updates' | 'team' | 'activity';
+type Tab = 'tasks' | 'updates' | 'files' | 'team' | 'activity';
 
 export function ProjectPage() {
   const { id } = useParams<{ id: string }>();
@@ -18,7 +20,17 @@ export function ProjectPage() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [members, setMembers] = useState<{ user_id: string; title: string | null }[]>([]);
   const [activity, setActivity] = useState<Activity[]>([]);
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
+  const openId = params.get('task');
+  const openTask = useCallback(
+    (tid: string | null) => {
+      const next = new URLSearchParams(params);
+      if (tid) next.set('task', tid);
+      else next.delete('task');
+      setParams(next, { replace: !tid });
+    },
+    [params, setParams],
+  );
   const [tab, setTab] = useState<Tab>((params.get('tab') as Tab) || 'tasks');
   const [updateCount, setUpdateCount] = useState<number | null>(null);
   const [newTask, setNewTask] = useState('');
@@ -43,8 +55,16 @@ export function ProjectPage() {
   const canEdit = role === 'admin' || (role === 'producer' && isOn);
   const canAddTask = canEdit || (role === 'member' && isOn);
 
-  const visibleTasks = useMemo(() => (hideDone ? tasks.filter((t) => t.status !== 'done') : tasks), [tasks, hideDone]);
-  const doneCount = tasks.filter((t) => t.status === 'done').length;
+  const topLevel = useMemo(() => tasks.filter((t) => !t.parent_id), [tasks]);
+  const visibleTasks = useMemo(() => (hideDone ? topLevel.filter((t) => t.status !== 'done') : topLevel), [topLevel, hideDone]);
+  const doneCount = topLevel.filter((t) => t.status === 'done').length;
+  const subs = useMemo(() => {
+    const m: Record<string, Task[]> = {};
+    for (const t of tasks) if (t.parent_id) (m[t.parent_id] ??= []).push(t);
+    return m;
+  }, [tasks]);
+  const titles = useMemo(() => Object.fromEntries(tasks.map((t) => [t.id, t.title])), [tasks]);
+  const current = openId ? tasks.find((t) => t.id === openId) : undefined;
 
   if (project === undefined) return <div className="page" />;
   if (project === null) return <div className="page"><Empty title="Project not found">It may have been removed, or you may not have access.</Empty></div>;
@@ -67,6 +87,37 @@ export function ProjectPage() {
     if (error || !data) return toast("Couldn't add the task");
     setTasks((ts) => [...ts, data as Task]);
     setNewTask('');
+  }
+  async function addSubtask(parent: Task, title: string) {
+    const kids = subs[parent.id] ?? [];
+    const sort = (kids.at(-1)?.sort_order ?? 0) + 1;
+    const mineOnly = !canAddTask; // the task's owner breaking down their own task
+    const { data, error } = await supabase
+      .from('tasks')
+      .insert({ project_id: parent.project_id, parent_id: parent.id, title, sort_order: sort, assignee_id: mineOnly ? me?.id : null })
+      .select('*')
+      .single();
+    if (error || !data) return toast("Couldn't add the subtask");
+    setTasks((ts) => [...ts, data as Task]);
+  }
+  async function deleteTask(t: Task) {
+    const removed = [t, ...(subs[t.id] ?? [])];
+    openTask(null);
+    setTasks((ts) => ts.filter((x) => !removed.some((r) => r.id === x.id)));
+    const { error } = await supabase.from('tasks').delete().eq('id', t.id);
+    if (error) {
+      setTasks((ts) => [...ts, ...removed]);
+      return toast("Couldn't delete that task");
+    }
+    toast(`Deleted "${t.title}"`, {
+      label: 'Undo',
+      run: async () => {
+        const rows = removed.map(({ projects: _p, ...r }) => r);
+        const { error: e2 } = await supabase.from('tasks').insert(rows);
+        if (e2) return toast("Couldn't bring it back");
+        setTasks((ts) => [...ts, ...removed].sort((a, b) => a.sort_order - b.sort_order));
+      },
+    });
   }
   async function addMember(userId: string | null) {
     if (!userId || members.some((m) => m.user_id === userId)) return;
@@ -139,9 +190,9 @@ export function ProjectPage() {
       </div>
 
       <div className="tabs" role="tablist">
-        {(['tasks', 'updates', 'team', 'activity'] as Tab[]).map((t) => (
+        {(['tasks', 'updates', 'files', 'team', 'activity'] as Tab[]).map((t) => (
           <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'active' : ''} onClick={() => setTab(t)}>
-            {t === 'tasks' ? `Tasks ${tasks.length - doneCount ? tasks.length - doneCount : ''}` : t === 'updates' ? `Updates ${updateCount ? updateCount : ''}` : t === 'team' ? 'Team' : 'Activity'}
+            {t === 'tasks' ? `Tasks ${tasks.length - doneCount ? tasks.length - doneCount : ''}` : t === 'updates' ? `Updates ${updateCount ? updateCount : ''}` : t === 'files' ? 'Files' : t === 'team' ? 'Team' : 'Activity'}
           </button>
         ))}
       </div>
@@ -150,7 +201,15 @@ export function ProjectPage() {
         <section>
           <div className="card list">
             {visibleTasks.map((t) => (
-              <TaskRow key={t.id} task={t} people={people} canEdit={canEdit} onChange={(p) => updateTask(t, p)} />
+              <TaskRow
+                key={t.id}
+                task={t}
+                people={people}
+                canEdit={canEdit}
+                onChange={(p) => updateTask(t, p)}
+                onOpen={() => openTask(t.id)}
+                subCount={subs[t.id] ? { done: subs[t.id].filter((x) => x.status === 'done').length, total: subs[t.id].length } : undefined}
+              />
             ))}
             {canAddTask && (
               <form className="task add-task" onSubmit={addTask}>
@@ -169,7 +228,28 @@ export function ProjectPage() {
       )}
 
       {tab === 'updates' && (
-        <Updates projectId={project.id} taskTitles={Object.fromEntries(tasks.map((t) => [t.id, t.title]))} onCount={setUpdateCount} />
+        <Updates projectId={project.id} taskTitles={titles} onCount={setUpdateCount} />
+      )}
+
+      {tab === 'files' && (
+        <section className="card">
+          <Attachments projectId={project.id} showTask taskTitles={titles} />
+        </section>
+      )}
+
+      {current && (
+        <TaskPanel
+          task={current}
+          subtasks={subs[current.id] ?? []}
+          people={people}
+          canEdit={canEdit}
+          canAdd={canAddTask}
+          onChange={updateTask}
+          onAddSubtask={(title) => addSubtask(current, title)}
+          onDelete={deleteTask}
+          onOpen={openTask}
+          onClose={() => openTask(null)}
+        />
       )}
 
       {tab === 'team' && (

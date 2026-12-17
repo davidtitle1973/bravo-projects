@@ -9,19 +9,25 @@ export function TaskRow({
   canEdit,
   showProject,
   onChange,
+  onOpen,
+  subCount,
+  compact,
 }: {
   task: Task;
   people: Profile[];
   canEdit: boolean;
   showProject?: boolean;
   onChange: (patch: Partial<Task>) => void;
+  onOpen?: () => void;
+  subCount?: { done: number; total: number };
+  compact?: boolean;
 }) {
   const done = task.status === 'done';
   const late = !done && task.due_date !== null && task.due_date < todayISO();
   const assignee = people.find((p) => p.id === task.assignee_id);
 
   return (
-    <div className={`task ${done ? 'is-done' : ''}`}>
+    <div className={`task ${done ? 'is-done' : ''} ${compact ? 'compact' : ''}`}>
       <button
         className={`check ${done ? 'checked' : ''}`}
         aria-label={done ? 'Mark not done' : 'Mark done'}
@@ -34,14 +40,26 @@ export function TaskRow({
         )}
       </button>
       <div className="task-main">
-        <span className="task-title">{task.title}</span>
+        {onOpen ? (
+          <button className="task-title as-link" onClick={onOpen}>
+            {task.title}
+          </button>
+        ) : (
+          <span className="task-title">{task.title}</span>
+        )}
         {showProject && task.projects && (
           <Link className="task-project" to={`/projects/${task.project_id}`}>
             {task.projects.name}
           </Link>
         )}
       </div>
+      {subCount && subCount.total > 0 && (
+        <span className={`sub-count ${subCount.done === subCount.total ? 'all' : ''}`} title="Subtasks done">
+          {subCount.done}/{subCount.total}
+        </span>
+      )}
       {task.status === 'blocked' && <span className="pill pill-blocked">Blocked</span>}
+      {task.status === 'doing' && !compact && <span className="pill pill-doing">Doing</span>}
       {canEdit ? (
         <>
           <input

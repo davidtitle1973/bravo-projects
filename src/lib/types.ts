@@ -50,6 +50,7 @@ export interface Task {
   priority: number;
   sort_order: number;
   completed_at: string | null;
+  created_by?: string | null;
   projects?: { name: string } | null;
 }
 
@@ -62,6 +63,18 @@ export interface Comment {
   mentions: string[];
   created_at: string;
   edited_at: string | null;
+}
+
+export interface Attachment {
+  id: string;
+  project_id: string;
+  task_id: string | null;
+  path: string;
+  name: string;
+  size_bytes: number | null;
+  mime_type: string | null;
+  uploaded_by: string;
+  created_at: string;
 }
 
 export interface Notification {

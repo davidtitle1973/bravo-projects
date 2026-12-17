@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useSession } from '../lib/session';
 import type { Task } from '../lib/types';
@@ -9,6 +10,7 @@ import { Empty, toast } from '../components/ui';
 export function MyWork() {
   const { me, people } = useSession();
   const [tasks, setTasks] = useState<Task[] | null>(null);
+  const navigate = useNavigate();
 
   useEffect(() => {
     if (!me) return;
@@ -66,7 +68,7 @@ export function MyWork() {
             </h3>
             <div className="card list">
               {list.map((t) => (
-                <TaskRow key={t.id} task={t} people={people} canEdit={false} showProject onChange={(p) => update(t, p)} />
+                <TaskRow key={t.id} task={t} people={people} canEdit={false} showProject onChange={(p) => update(t, p)} onOpen={() => navigate(`/projects/${t.project_id}?task=${t.id}`)} />
               ))}
             </div>
           </section>
