@@ -18,6 +18,9 @@ Staff sign in with their Bravo Google account. No Claude account is needed.
 - Click any task to open it: status, owner, due date, priority, notes, subtasks with progress, files (drag and drop, 50 MB each) and its own updates
 - Files tab on each project
 - Notifications by email (Resend) and Slack DM, plus 8 AM due/overdue nudges; each person can switch them off. Setup: docs/NOTIFICATIONS-SETUP.md
+- Schedule: a timeline of every open job (production window, show days, load-in/strike, today line) and a month calendar with show days and task due dates
+- "Add to my calendar": a private feed for Google or Apple Calendar with your projects' dates and your tasks
+- Phone: bottom tab bar
 - People (admins): set roles, turn off access, invite freelancers
 - ⌘K to find any project; works on a phone; installs to the home screen
 

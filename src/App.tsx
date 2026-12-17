@@ -8,6 +8,7 @@ import { ProjectPage } from './pages/ProjectPage';
 import { People } from './pages/People';
 import { OAuthConsent } from './pages/OAuthConsent';
 import { Inbox } from './pages/Inbox';
+import { Schedule } from './pages/Schedule';
 
 export function App() {
   const { session, loading, can } = useSession();
@@ -19,6 +20,7 @@ export function App() {
       <Routes>
         <Route path="/" element={<MyWork />} />
         <Route path="/inbox" element={<Inbox />} />
+        <Route path="/schedule" element={<Schedule />} />
         <Route path="/projects" element={<Projects />} />
         <Route path="/projects/:id" element={<ProjectPage />} />
         {can('managePeople') && <Route path="/people" element={<People />} />}

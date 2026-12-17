@@ -82,7 +82,7 @@ export function Updates({
   return (
     <section className="updates">
       <Composer people={people} onPost={post} placeholder={taskId ? 'Write an update on this task. Type @ to mention someone.' : 'Write an update. Type @ to mention someone.'} />
-      {items !== null && items.length === 0 && <Empty title="No updates yet">Post progress, decisions and questions here so the whole team sees them.</Empty>}
+      {items !== null && items.length === 0 && !taskId && <Empty title="No updates yet">Post progress, decisions and questions here so the whole team sees them.</Empty>}
       <div className="update-list">
         {items?.map((c) => (
           <UpdateItem key={c.id} c={c} people={people} taskTitle={!taskId && c.task_id ? taskTitles?.[c.task_id] : undefined} onDelete={() => remove(c)} />
@@ -101,7 +101,13 @@ function UpdateItem({ c, people, taskTitle, onDelete }: { c: Comment; people: Pr
   return (
     <article className="update card">
       <header>
-        <Avatar person={author} size={28} />
+        {isClaude ? (
+          <span className="avatar avatar-initials avatar-claude" style={{ width: 28, height: 28, fontSize: 13 }} aria-hidden>
+            ✳
+          </span>
+        ) : (
+          <Avatar person={author} size={28} />
+        )}
         <div className="update-who">
           <strong>{isClaude ? 'Claude' : displayName(author)}</strong>
           <span className="muted small">

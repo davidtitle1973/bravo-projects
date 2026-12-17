@@ -44,6 +44,7 @@ export function Shell({ children }: { children: ReactNode }) {
             {unread > 0 && <span className="badge" aria-label={`${unread} unread`}>{unread > 99 ? '99+' : unread}</span>}
           </NavLink>
           <NavLink to="/projects">Projects</NavLink>
+          <NavLink to="/schedule">Schedule</NavLink>
           {can('managePeople') && <NavLink to="/people">People</NavLink>}
         </nav>
         <div className="me">
