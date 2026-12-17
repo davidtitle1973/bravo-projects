@@ -8,10 +8,10 @@ import { Avatar, toast } from '../components/ui';
 
 const ROLES: Role[] = ['admin', 'producer', 'member', 'freelancer'];
 const ROLE_HELP: Record<Role, string> = {
-  admin: 'Everything, including people and settings',
+  admin: 'Everything, plus people, settings and deleting projects',
   finance: 'Retired role; same as team member',
-  producer: 'All projects; editing on projects they produce or are on',
-  member: 'Projects they are on; their own tasks',
+  producer: 'Sees, adds and edits every project',
+  member: 'Sees, adds and edits every project',
   freelancer: 'Only tasks assigned to them',
 };
 

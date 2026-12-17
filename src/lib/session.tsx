@@ -42,9 +42,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const can: Ctx['can'] = (what) => {
     if (!role) return false;
-    if (what === 'createProject') return role === 'admin' || role === 'producer';
     if (what === 'managePeople') return role === 'admin';
-    return role === 'admin' || role === 'producer';
+    // Small team: everyone signed in with a Bravo account sees and edits everything.
+    return role !== 'freelancer';
   };
 
   return (

@@ -51,7 +51,7 @@ export function Projects() {
     for (const p of projects ?? []) if (p.clients) m.set(p.clients.id, p.clients.name);
     return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1]));
   }, [projects]);
-  const producers = people.filter((p) => p.active && (p.role === 'producer' || p.role === 'admin'));
+  const producers = people.filter((p) => p.active && p.role !== 'freelancer');
 
   const grouped = useMemo(() => {
     const m = new Map<ProjectStatus, Project[]>();
@@ -61,9 +61,8 @@ export function Projects() {
   }, [shown]);
   const visible = STATUS_ORDER.filter((s) => filters.showDone || s !== 'complete');
 
-  function canMove(p: Project) {
-    if (!me) return false;
-    return me.role === 'admin' || (me.role === 'producer' && p.producer_id === me.id);
+  function canMove() {
+    return !!me && me.role !== 'freelancer';
   }
   async function move(p: Project, status: ProjectStatus) {
     setProjects((ps) => ps?.map((x) => (x.id === p.id ? { ...x, status } : x)) ?? null);
@@ -355,7 +354,7 @@ function NewProject({ onClose }: { onClose: () => void }) {
             <select className="select" value={producer} onChange={(e) => setProducer(e.target.value)}>
               <option value="">None yet</option>
               {people
-                .filter((p) => p.active && (p.role === 'producer' || p.role === 'admin'))
+                .filter((p) => p.active && p.role !== 'freelancer')
                 .map((p) => (
                   <option key={p.id} value={p.id}>
                     {displayName(p)}
