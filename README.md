@@ -1,6 +1,6 @@
 # Bravo Projects
 
-Bravo's own project management app for **booked work only**: every confirmed job, its tasks, its team, its dates and its money. Leads, pipeline and business development stay in HubSpot and Bravo HQ.
+Bravo's own project management app for **booked work only**: every confirmed job, its tasks, its team and its dates. No financial data: money stays in QuickBooks and HubSpot. Leads, pipeline and business development stay in HubSpot and Bravo HQ.
 
 Staff sign in with their Bravo Google account. No Claude account is needed.
 
@@ -12,12 +12,12 @@ Staff sign in with their Bravo Google account. No Claude account is needed.
 
 - My Work: everything assigned to you, grouped Overdue / Today / Next 7 days / Later
 - Projects: grouped by status (Booked, In production, Install, Live, Wrap, Complete, On hold)
-- Project page: every key field edits in place; money card (role-limited); tasks; team; full change history
+- Project page: every key field edits in place; tasks; team; full change history
 - Templates: Trade show booth, Projection mapping, 3D billboard, Event activation. Tasks are dated from the show date.
 - People (admins): set roles, turn off access, invite freelancers
 - ⌘K to find any project; works on a phone; installs to the home screen
 
-Coming next: Monday import, Google Calendar invites, Slack and email alerts, Drive folders, HubSpot "deal won" creates a project, QuickBooks invoices and payments.
+Coming next: Monday import, Google Calendar invites, Slack and email alerts, Drive folders, HubSpot "deal won" creates a project.
 
 ## Docs
 

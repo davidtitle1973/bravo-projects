@@ -38,16 +38,6 @@ export interface Project {
   clients?: Client | null;
 }
 
-export interface Financials {
-  project_id: string;
-  contract_value: number | null;
-  budget_cost: number | null;
-  actual_cost: number | null;
-  invoiced: number | null;
-  paid: number | null;
-  deposit_due: string | null;
-}
-
 export interface Task {
   id: string;
   project_id: string;
@@ -87,7 +77,7 @@ export const STATUS_ORDER: ProjectStatus[] = ['live', 'install', 'in_production'
 
 export const ROLE_LABEL: Record<Role, string> = {
   admin: 'Admin',
-  finance: 'Finance',
+  finance: 'Finance (retired)',
   producer: 'Producer',
   member: 'Team member',
   freelancer: 'Freelancer',

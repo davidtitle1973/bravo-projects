@@ -24,11 +24,6 @@ export function dateRange(a: string | null, b: string | null): string {
   return `${shortDate(a)} – ${shortDate(b)}`;
 }
 
-export function money(n: number | null | undefined): string {
-  if (n === null || n === undefined) return '';
-  return n.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
-}
-
 export function relativeTime(iso: string): string {
   const s = (Date.now() - new Date(iso).getTime()) / 1000;
   if (s < 60) return 'just now';

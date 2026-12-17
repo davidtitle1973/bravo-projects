@@ -2,9 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useSession } from '../lib/session';
-import type { Activity, Financials, Project, ProjectStatus, Task } from '../lib/types';
+import type { Activity, Project, ProjectStatus, Task } from '../lib/types';
 import { STATUS_LABEL, STATUS_ORDER } from '../lib/types';
-import { displayName, money, relativeTime, shortDate } from '../lib/format';
+import { displayName, relativeTime, shortDate } from '../lib/format';
 import { TaskRow } from '../components/TaskRow';
 import { Avatar, DateField, EditableText, Empty, PersonSelect, StatusPill, toast } from '../components/ui';
 
@@ -14,7 +14,6 @@ export function ProjectPage() {
   const { id } = useParams<{ id: string }>();
   const { me, people } = useSession();
   const [project, setProject] = useState<Project | null | undefined>(undefined);
-  const [fin, setFin] = useState<Financials | null>(null);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [members, setMembers] = useState<{ user_id: string; title: string | null }[]>([]);
   const [activity, setActivity] = useState<Activity[]>([]);
@@ -25,7 +24,6 @@ export function ProjectPage() {
   useEffect(() => {
     if (!id) return;
     supabase.from('projects').select('*, clients(id,name)').eq('id', id).maybeSingle().then(({ data }) => setProject(data as Project | null));
-    supabase.from('project_financials').select('*').eq('project_id', id).maybeSingle().then(({ data }) => setFin(data as Financials | null));
     supabase.from('tasks').select('*').eq('project_id', id).order('sort_order').order('due_date', { nullsFirst: false }).then(({ data }) => setTasks((data as Task[]) ?? []));
     supabase.from('project_members').select('user_id,title').eq('project_id', id).then(({ data }) => setMembers(data ?? []));
   }, [id]);
@@ -50,11 +48,6 @@ export function ProjectPage() {
   async function save(patch: Partial<Project>) {
     setProject((p) => (p ? { ...p, ...patch } : p));
     const { error } = await supabase.from('projects').update(patch).eq('id', project!.id);
-    if (error) toast("Couldn't save that change");
-  }
-  async function saveFin(patch: Partial<Financials>) {
-    setFin((f) => (f ? { ...f, ...patch } : f));
-    const { error } = await supabase.from('project_financials').update(patch).eq('project_id', project!.id);
     if (error) toast("Couldn't save that change");
   }
   async function updateTask(t: Task, patch: Partial<Task>) {
@@ -136,27 +129,6 @@ export function ProjectPage() {
         </Fact>
         <Fact label="HubSpot deal"><EditableText value={project.hubspot_deal_id} onSave={(v) => save({ hubspot_deal_id: v || null })} disabled={!canEdit} placeholder="Deal ID" /></Fact>
       </div>
-
-      {fin && (
-        <div className="money card">
-          <h3>Money <span className="muted small">Visible to admins, finance and this project's producer</span></h3>
-          <div className="money-grid">
-            <MoneyField label="Contract value" value={fin.contract_value} onSave={(v) => saveFin({ contract_value: v })} />
-            <MoneyField label="Budgeted cost" value={fin.budget_cost} onSave={(v) => saveFin({ budget_cost: v })} />
-            <MoneyField label="Actual cost" value={fin.actual_cost} onSave={(v) => saveFin({ actual_cost: v })} />
-            <MoneyField label="Invoiced" value={fin.invoiced} onSave={(v) => saveFin({ invoiced: v })} />
-            <MoneyField label="Paid" value={fin.paid} onSave={(v) => saveFin({ paid: v })} />
-            <div className="fact">
-              <span className="fact-label">Margin</span>
-              <span className="money-value">
-                {fin.contract_value && (fin.actual_cost ?? fin.budget_cost)
-                  ? `${Math.round((1 - (fin.actual_cost ?? fin.budget_cost)! / fin.contract_value) * 100)}%`
-                  : '—'}
-              </span>
-            </div>
-          </div>
-        </div>
-      )}
 
       <div className="summary">
         <EditableText value={project.summary} onSave={(v) => save({ summary: v || null })} disabled={!canEdit} placeholder="Add a short summary of the job" multiline />
@@ -254,28 +226,11 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
   );
 }
 
-function MoneyField({ label, value, onSave }: { label: string; value: number | null; onSave: (v: number | null) => void }) {
-  return (
-    <div className="fact">
-      <span className="fact-label">{label}</span>
-      <EditableText
-        className="money-value"
-        value={value === null ? null : money(value)}
-        onSave={(v) => {
-          const n = Number(v.replace(/[^0-9.-]/g, ''));
-          onSave(v.trim() === '' || Number.isNaN(n) ? null : n);
-        }}
-      />
-    </div>
-  );
-}
-
 const FIELD_LABEL: Record<string, string> = {
   name: 'name', status: 'status', producer_id: 'producer', venue: 'venue', city: 'city', load_in_date: 'load-in',
   show_start: 'show start', show_end: 'show end', strike_date: 'strike', drive_folder_url: 'Drive folder',
   hubspot_deal_id: 'HubSpot deal', summary: 'summary', agency_partner: 'agency partner', title: 'title',
-  assignee_id: 'assignee', due_date: 'due date', contract_value: 'contract value', budget_cost: 'budgeted cost',
-  actual_cost: 'actual cost', invoiced: 'invoiced', paid: 'paid', priority: 'priority', notes: 'notes',
+  assignee_id: 'assignee', due_date: 'due date', priority: 'priority', notes: 'notes',
 };
 
 function describe(a: Activity, people: { id: string; full_name: string | null; email: string }[]): string {
@@ -287,7 +242,7 @@ function describe(a: Activity, people: { id: string; full_name: string | null; e
     const status = (ch as { status?: { to: unknown } }).status;
     if (status && status.to === 'done') return 'completed a task';
   }
-  if (a.action === 'insert') return a.table_name === 'projects' ? 'created the project' : 'added financials';
+  if (a.action === 'insert') return a.table_name === 'projects' ? 'created the project' : 'added something';
   const parts = Object.entries(ch)
     .filter(([k]) => FIELD_LABEL[k])
     .map(([k, v]) => {
