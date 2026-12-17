@@ -4,12 +4,12 @@ Everything runs inside Supabase on a 2-minute schedule. The app needs two keys, 
 
 ## Email (Resend, free up to 3,000 emails a month)
 
-1. Create an account at resend.com with your Bravo Google login.
-2. Go to **Domains → Add domain** and enter `bravomedia.com`. Resend shows 3 DNS records: a TXT (DKIM), an MX, and a TXT (SPF), all on the `send` subdomain. Add them in GoDaddy DNS for bravomedia.com. They don't touch the website or Google Workspace mail.
-3. When Resend shows the domain as **Verified**, go to **API Keys → Create API key** (permission: Sending access, domain: bravomedia.com).
+1. Sign in at resend.com with your Bravo Google login.
+2. Go to **Domains → Add domain** and enter `notify.bravomedia.com` (the root bravomedia.com is held by another Resend team, so alerts use this subdomain). Resend shows 3 DNS records: a TXT `resend._domainkey.notify` (DKIM) and two CNAMEs, `send.notify` and `rsend.notify`. Add them in GoDaddy DNS for bravomedia.com. They don't touch the website or Google Workspace mail.
+3. When Resend shows the domain as **Verified**, go to **API Keys → Create API key** (permission: Sending access, domain: notify.bravomedia.com).
 4. In Supabase Vault, add a secret with the name `resend_api_key` and paste the key as its value.
 
-Mail comes from `Bravo Projects <projects@bravomedia.com>`. Each person gets one short digest of anything still unread in their Inbox after 5 minutes.
+Mail comes from `Bravo Projects <projects@notify.bravomedia.com>`. Each person gets one short digest of anything still unread in their Inbox after 5 minutes.
 
 ## Slack (a "Bravo Projects" app that sends direct messages)
 
