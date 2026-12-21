@@ -68,10 +68,10 @@ function Items({ items }: { items: string[] }) {
   );
 }
 
-export function ProjectOverview({ value, onSave, disabled }: { value: string | null; onSave: (v: string) => void; disabled?: boolean }) {
+export function ProjectOverview({ value, onSave, disabled, full }: { value: string | null; onSave: (v: string) => void; disabled?: boolean; full?: boolean }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value ?? '');
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(!!full);
   const [tall, setTall] = useState(false);
   const body = useRef<HTMLDivElement>(null);
   const area = useRef<HTMLTextAreaElement>(null);
@@ -149,7 +149,7 @@ export function ProjectOverview({ value, onSave, disabled }: { value: string | n
               ),
             )}
           </div>
-          {tall && <button className="link-button ov-more" onClick={() => setOpen(!open)}>{open ? 'Show less' : 'Show all'}</button>}
+          {tall && !full && <button className="link-button ov-more" onClick={() => setOpen(!open)}>{open ? 'Show less' : 'Show all'}</button>}
         </>
       ) : (
         <button className="ov-empty" onClick={() => setEditing(true)}>Add the client, what we're making, where, key dates, contacts and main docs</button>
