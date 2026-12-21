@@ -3,6 +3,7 @@ import { useSession } from './lib/session';
 import { Shell } from './components/Shell';
 import { Login } from './pages/Login';
 import { MyWork } from './pages/MyWork';
+import { Today } from './pages/Today';
 import { Projects } from './pages/Projects';
 import { ProjectPage } from './pages/ProjectPage';
 import { People } from './pages/People';
@@ -20,7 +21,8 @@ export function App() {
   return (
     <Shell>
       <Routes>
-        <Route path="/" element={<MyWork />} />
+        <Route path="/" element={<Today />} />
+        <Route path="/my-tasks" element={<MyWork />} />
         <Route path="/inbox" element={<Inbox />} />
         <Route path="/schedule" element={<Schedule />} />
         {me && me.role !== 'freelancer' && <Route path="/overview" element={<Overview />} />}

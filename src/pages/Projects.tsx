@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useSession } from '../lib/session';
 import type { Project, ProjectStatus, SavedView } from '../lib/types';
@@ -12,7 +12,12 @@ import { applyFilters, isDefault, WHEN_LABEL, type ProjectFilters } from '../lib
 export function Projects() {
   const { me, people, can } = useSession();
   const [projects, setProjects] = useState<Project[] | null>(null);
-  const [creating, setCreating] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const [creating, setCreatingState] = useState(params.get('new') === '1');
+  const setCreating = (v: boolean) => {
+    setCreatingState(v);
+    if (!v && params.get('new')) setParams({}, { replace: true });
+  };
   const [filters, setFilters] = useState<ProjectFilters>(() => {
     try {
       return JSON.parse(localStorage.getItem('projects-filters') ?? '{}');

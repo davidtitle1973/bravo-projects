@@ -1,11 +1,14 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useSession } from '../lib/session';
 import { displayName } from '../lib/format';
 import { ROLE_LABEL } from '../lib/types';
 import { Avatar, Modal, toast } from './ui';
 import { useUnread } from '../lib/inbox';
+import type { Project } from '../lib/types';
+import { todayISO } from '../lib/format';
+import { nextMilestone } from '../lib/phases';
 
 export function Shell({ children }: { children: ReactNode }) {
   const { me, can, refreshPeople } = useSession();
@@ -29,25 +32,49 @@ export function Shell({ children }: { children: ReactNode }) {
       <aside className="sidebar">
         <div className="brand">
           <img src="/bravo-logo.png" alt="" width={22} height={22} />
-          <span>Projects</span>
+          <span>Bravo Projects</span>
         </div>
         <button className="find-button" onClick={() => setFinder(true)}>
-          <span>Find</span>
+          <span>Search or jump to…</span>
           <kbd>⌘K</kbd>
         </button>
         <nav>
           <NavLink to="/" end>
-            My Work
+            <Icon d="M8 4.5V8l2.5 1.5M14 8A6 6 0 112 8a6 6 0 0112 0z" />
+            Today
           </NavLink>
-          {me && me.role !== 'freelancer' && <NavLink to="/overview">Overview</NavLink>}
+          <NavLink to="/my-tasks">
+            <Icon d="M5.5 8l2 2 3-4M5 2.5h6A2.5 2.5 0 0113.5 5v6a2.5 2.5 0 01-2.5 2.5H5A2.5 2.5 0 012.5 11V5A2.5 2.5 0 015 2.5z" />
+            <span className="nav-long">My tasks</span>
+            <span className="nav-short">Tasks</span>
+          </NavLink>
           <NavLink to="/inbox" className="nav-inbox">
+            <Icon d="M2.5 9.5h3l1 2h3l1-2h3M4.5 3h7a2 2 0 012 2v6a2 2 0 01-2 2h-7a2 2 0 01-2-2V5a2 2 0 012-2z" />
             Inbox
             {unread > 0 && <span className="badge" aria-label={`${unread} unread`}>{unread > 99 ? '99+' : unread}</span>}
           </NavLink>
-          <NavLink to="/projects">Projects</NavLink>
-          <NavLink to="/schedule">Schedule</NavLink>
-          {can('managePeople') && <NavLink to="/people">People</NavLink>}
+          <NavLink to="/projects">
+            <Icon d="M3.5 3h9a1 1 0 011 1v1a1 1 0 01-1 1h-9a1 1 0 01-1-1V4a1 1 0 011-1zM3.5 7.5h9a1 1 0 011 1v1a1 1 0 01-1 1h-9a1 1 0 01-1-1v-1a1 1 0 011-1zM2.5 13h7" />
+            Projects
+          </NavLink>
+          <NavLink to="/schedule">
+            <Icon d="M2.5 6.5h11M5.5 2v3M10.5 2v3M4.5 3.5h7a2 2 0 012 2v6a2 2 0 01-2 2h-7a2 2 0 01-2-2v-6a2 2 0 012-2z" />
+            Schedule
+          </NavLink>
+          {me && me.role !== 'freelancer' && (
+            <NavLink to="/overview" className="nav-desktop">
+              <Icon d="M2.5 13.5h11M4.5 11V8M8 11V4.5M11.5 11V6.5" />
+              Overview
+            </NavLink>
+          )}
+          {can('managePeople') && (
+            <NavLink to="/people" className="nav-desktop">
+              <Icon d="M6 8.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5zM1.5 13c.5-2.5 2.3-3.5 4.5-3.5s4 1 4.5 3.5M11 4a2 2 0 010 4M12.5 10c1 .5 1.8 1.5 2 3" />
+              People
+            </NavLink>
+          )}
         </nav>
+        {me && me.role !== 'freelancer' && <ActiveJobs />}
         <div className="me">
           <button className="me-button" onClick={() => setSettings(true)} aria-label="Your settings">
             <Avatar person={me} size={28} />
@@ -95,6 +122,44 @@ export function Shell({ children }: { children: ReactNode }) {
           </div>
         </Modal>
       )}
+    </div>
+  );
+}
+
+function Icon({ d }: { d: string }) {
+  return (
+    <svg className="nav-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={d} />
+    </svg>
+  );
+}
+
+/** Running jobs in the sidebar, soonest first, so any job is one click away. */
+function ActiveJobs() {
+  const [jobs, setJobs] = useState<Project[]>([]);
+  const location = useLocation();
+  useEffect(() => {
+    supabase
+      .from('projects')
+      .select('*')
+      .not('status', 'in', '(complete,on_hold)')
+      .then(({ data }) => {
+        const today = todayISO();
+        const list = ((data as Project[]) ?? []).map((p) => ({ p, d: nextMilestone(p, today)?.date ?? '9999' }));
+        list.sort((a, b) => a.d.localeCompare(b.d) || a.p.name.localeCompare(b.p.name));
+        setJobs(list.map((x) => x.p).slice(0, 10));
+      });
+  }, [location.pathname]);
+  if (jobs.length === 0) return null;
+  return (
+    <div className="active-jobs">
+      <div className="sidebar-label">Active jobs</div>
+      {jobs.map((p) => (
+        <NavLink key={p.id} to={`/projects/${p.id}`} className="job-link" title={p.name}>
+          <span className={`dot status-${p.status}`} />
+          <span className="job-name">{p.name}</span>
+        </NavLink>
+      ))}
     </div>
   );
 }

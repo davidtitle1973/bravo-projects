@@ -51,7 +51,7 @@ export function MyWork() {
     <div className="page">
       <header className="page-header">
         <div>
-          <h1>My Work</h1>
+          <h1>My tasks</h1>
           <p className="subtitle">
             {hello}
             {me?.full_name ? `, ${me.full_name.split(' ')[0]}` : ''}.{' '}
