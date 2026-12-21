@@ -610,3 +610,43 @@ a.rw-row:hover, a.rw-row:hover .rw-name { background: var(--surface-2); }
   .today .header-actions { display: none; }
   .today .page-header h1 { font-size: 28px; }
 }
+
+/* Projects list: one dense row per job, grouped by phase */
+.views-more { margin-left: auto; }
+.views-more.on { color: var(--text); }
+.plist { margin-top: 6px; }
+.plist-head, .prow { display: grid; grid-template-columns: minmax(0, 2.4fr) 150px minmax(0, 1.3fr) 130px 32px; gap: 18px; align-items: center; }
+.plist-head { padding: 0 12px 6px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--text-3); border-bottom: 1px solid var(--line); }
+.plist-group { margin-top: 18px; }
+.plist-title { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; margin: 0 0 4px; padding: 0 12px; color: var(--text-2); }
+.plist-title .count { color: var(--text-3); font-weight: 500; }
+.prow { padding: 10px 12px; border-radius: 10px; color: inherit; text-decoration: none; }
+.prow + .prow { border-top: 1px solid var(--line); }
+.prow:hover { background: var(--surface-2); }
+.prow:hover + .prow { border-top-color: transparent; }
+.prow-main { display: flex; flex-direction: column; min-width: 0; }
+.prow-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.prow-sub { font-size: 13px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.prow-next { display: flex; flex-direction: column; font-size: 14px; min-width: 0; white-space: nowrap; }
+.prow-next > * { overflow: hidden; text-overflow: ellipsis; }
+.prow-next.soon { color: var(--late); font-weight: 600; }
+.prow-dates { font-size: 12px; color: var(--text-3); font-weight: 400; }
+.prow-tasks { display: flex; flex-direction: column; gap: 5px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.prow-late { color: var(--late); font-weight: 600; }
+.pbar { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.pbar > span { display: block; height: 100%; background: var(--text-3); border-radius: 2px; }
+.prow-lead { justify-self: end; }
+.ptrack { display: flex; align-items: center; gap: 3px; flex-wrap: wrap; }
+.ptrack > i { width: 18px; height: 5px; border-radius: 3px; background: var(--line-strong); }
+.ptrack > i.past { background: var(--text-3); opacity: .45; }
+.ptrack > i.now { background: var(--c); }
+.ptrack-label { flex-basis: 100%; font-size: 12px; color: var(--text-2); margin-top: 3px; }
+@media (max-width: 760px) {
+  .plist-head { display: none; }
+  .prow { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "main lead" "next tasks"; gap: 6px 12px; }
+  .prow-main { grid-area: main; }
+  .prow-lead { grid-area: lead; }
+  .prow-next { grid-area: next; }
+  .prow-tasks { grid-area: tasks; min-width: 90px; }
+  .ptrack { display: none; }
+}

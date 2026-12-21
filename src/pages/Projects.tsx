@@ -2,11 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useSession } from '../lib/session';
-import type { Project, ProjectStatus, SavedView } from '../lib/types';
+import type { Profile, Project, ProjectStatus, SavedView } from '../lib/types';
 import { STATUS_LABEL, STATUS_ORDER } from '../lib/types';
-import { dateRange, displayName } from '../lib/format';
-import { Avatar, Empty, Modal, StatusPill, toast } from '../components/ui';
+import { dateRange, displayName, todayISO } from '../lib/format';
+import { Avatar, Empty, Modal, toast } from '../components/ui';
 import { Board } from '../components/Board';
+import { nextLine } from '../lib/phases';
 import { applyFilters, isDefault, WHEN_LABEL, type ProjectFilters } from '../lib/views';
 
 export function Projects() {
@@ -28,6 +29,8 @@ export function Projects() {
   const [views, setViews] = useState<SavedView[]>([]);
   const [activeView, setActiveView] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [moreFilters, setMoreFilters] = useState(false);
+  const [counts, setCounts] = useState<Map<string, TaskCount>>(new Map());
 
   useEffect(() => {
     supabase
@@ -42,6 +45,23 @@ export function Projects() {
       .order('sort_order')
       .order('created_at')
       .then(({ data }) => setViews((data as SavedView[]) ?? []));
+    supabase
+      .from('tasks')
+      .select('project_id,status,due_date')
+      .limit(20000)
+      .then(({ data }) => {
+        const today = todayISO();
+        const m = new Map<string, TaskCount>();
+        for (const t of (data as { project_id: string | null; status: string; due_date: string | null }[]) ?? []) {
+          if (!t.project_id) continue;
+          const c = m.get(t.project_id) ?? { done: 0, total: 0, late: 0 };
+          c.total++;
+          if (t.status === 'done') c.done++;
+          else if (t.due_date && t.due_date < today) c.late++;
+          m.set(t.project_id, c);
+        }
+        setCounts(m);
+      });
   }, []);
   useEffect(() => localStorage.setItem('projects-filters', JSON.stringify(filters)), [filters]);
 
@@ -161,8 +181,12 @@ export function Projects() {
             Save view
           </button>
         )}
+        <button className={`link-button views-more ${moreFilters ? 'on' : ''}`} onClick={() => setMoreFilters((v) => !v)} aria-expanded={moreFilters}>
+          Filter
+        </button>
       </div>
 
+      {moreFilters || filters.q || filters.client || (filters.producer && filters.producer !== 'me') || (filters.when && filters.when !== 'next30') || filters.showDone ? (
       <div className="filters">
         <input className="filter-search" type="search" placeholder="Filter by name, client, venue" value={filters.q ?? ''} onChange={(e) => set({ q: e.target.value })} />
         <select className={`select ${filters.producer ? 'set' : ''}`} value={filters.producer ?? ''} onChange={(e) => set({ producer: e.target.value })}>
@@ -199,6 +223,7 @@ export function Projects() {
           </button>
         )}
       </div>
+      ) : null}
 
       {projects !== null && projects.length === 0 && <Empty title="No projects yet">Projects appear here once work is booked.</Empty>}
       {projects !== null && projects.length > 0 && shown.length === 0 && <Empty title="Nothing matches">Try clearing a filter.</Empty>}
@@ -226,40 +251,90 @@ export function Projects() {
         />
       )}
 
-      {layout === 'list' &&
-        visible.map((status) => {
-          const list = grouped.get(status) ?? [];
-          if (list.length === 0) return null;
-          return (
-            <section key={status} className="group">
-              <h3>
-                {STATUS_LABEL[status]} <span className="count">{list.length}</span>
-              </h3>
-              <div className="card list">
-                {list.map((p) => {
-                  const producer = people.find((x) => x.id === p.producer_id);
-                  return (
-                    <Link key={p.id} to={`/projects/${p.id}`} className="project-row">
-                      <div className="project-main">
-                        <span className="project-name">{p.name}</span>
-                        <span className="muted">{[p.clients?.name, p.venue || p.city].filter(Boolean).join(' · ')}</span>
-                      </div>
-                      <span className="project-dates">{dateRange(p.show_start, p.show_end)}</span>
-                      <StatusPill status={p.status} />
-                      <span className="project-producer" title={producer ? `Producer: ${displayName(producer)}` : 'No producer'}>
-                        <Avatar person={producer} size={24} />
-                      </span>
-                    </Link>
-                  );
-                })}
-              </div>
-            </section>
-          );
-        })}
+      {layout === 'list' && shown.length > 0 && (
+        <div className="plist">
+          <div className="plist-head" aria-hidden>
+            <span>Job</span>
+            <span>Phase</span>
+            <span>Next</span>
+            <span>Tasks</span>
+            <span />
+          </div>
+          {visible.map((status) => {
+            const list = grouped.get(status) ?? [];
+            if (list.length === 0) return null;
+            return (
+              <section key={status} className="plist-group">
+                <h3 className="plist-title">
+                  <span className={`dot status-${status}`} />
+                  {STATUS_LABEL[status]} <span className="count">{list.length}</span>
+                </h3>
+                {list.map((p) => (
+                  <ProjectRow key={p.id} p={p} producer={people.find((x) => x.id === p.producer_id)} count={counts.get(p.id)} />
+                ))}
+              </section>
+            );
+          })}
+        </div>
+      )}
 
       {creating && <NewProject onClose={() => setCreating(false)} />}
       {saving && <SaveView onSave={saveView} onClose={() => setSaving(false)} />}
     </div>
+  );
+}
+
+type TaskCount = { done: number; total: number; late: number };
+
+const TRACK: ProjectStatus[] = ['booked', 'in_production', 'install', 'live', 'wrap'];
+
+function PhaseTrack({ status }: { status: ProjectStatus }) {
+  const at = TRACK.indexOf(status);
+  const done = status === 'complete';
+  return (
+    <span className="ptrack" title={STATUS_LABEL[status]}>
+      {TRACK.map((k, i) => (
+        <i key={k} className={done ? 'past' : i < at ? 'past' : i === at ? `now status-${k}` : ''} />
+      ))}
+      <span className="ptrack-label">{STATUS_LABEL[status]}</span>
+    </span>
+  );
+}
+
+function ProjectRow({ p, producer, count }: { p: Project; producer: Profile | undefined; count: TaskCount | undefined }) {
+  const next = nextLine(p);
+  const late = !!count?.late;
+  const pct = count && count.total ? Math.round((count.done / count.total) * 100) : 0;
+  return (
+    <Link to={`/projects/${p.id}`} className="prow">
+      <span className="prow-main">
+        <span className="prow-name">{p.name}</span>
+        <span className="prow-sub">{[p.clients?.name, p.agency_partner, p.venue || p.city].filter(Boolean).join(' · ') || ' '}</span>
+      </span>
+      <PhaseTrack status={p.status} />
+      <span className={`prow-next ${next.soon ? 'soon' : ''}`}>
+        {next.text}
+        {p.show_start && <span className="prow-dates">{dateRange(p.show_start, p.show_end)}</span>}
+      </span>
+      <span className="prow-tasks">
+        {count && count.total > 0 ? (
+          <>
+            <span>
+              {count.done}/{count.total}
+              {late && <span className="prow-late"> · {count.late} late</span>}
+            </span>
+            <span className="pbar">
+              <span style={{ width: `${pct}%` }} />
+            </span>
+          </>
+        ) : (
+          <span className="muted">No tasks</span>
+        )}
+      </span>
+      <span className="prow-lead" title={producer ? `Lead: ${displayName(producer)}` : 'No lead yet'}>
+        <Avatar person={producer} size={24} />
+      </span>
+    </Link>
   );
 }
 
