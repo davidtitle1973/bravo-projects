@@ -650,3 +650,60 @@ a.rw-row:hover, a.rw-row:hover .rw-name { background: var(--surface-2); }
   .prow-tasks { grid-area: tasks; min-width: 90px; }
   .ptrack { display: none; }
 }
+
+/* Project page: main column + details inspector */
+.pj-layout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 40px; align-items: start; }
+.pj-main { min-width: 0; }
+.project .project-sub { align-items: center; flex-wrap: wrap; }
+.project .summary { color: var(--text); font-size: 16px; line-height: 1.5; margin-top: 14px; max-width: 62ch; }
+.countdown { display: flex; flex-direction: column; align-items: flex-end; text-align: right; white-space: nowrap; }
+.countdown strong { font-size: 44px; font-weight: 700; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.countdown span { font-size: 13px; color: var(--text-2); margin-top: 4px; }
+.countdown.soon strong { color: var(--late); }
+.countdown.is-live strong { color: var(--green); font-size: 34px; }
+.mtrack { margin: 52px 8px 8px; padding-bottom: 34px; }
+.mtrack-point.up { flex-direction: column-reverse; top: auto; bottom: -4px; }
+.mtrack-point.up b { margin: 0 0 1px; }
+.mtrack-point.up em { margin-bottom: 0; }
+.mtrack-point.up i { margin-top: 6px; }
+.mtrack-line { position: relative; height: 4px; border-radius: 2px; background: var(--line-strong); }
+.mtrack-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px; background: var(--text-3); }
+.mtrack-point { position: absolute; top: -4px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; }
+.mtrack-point i { width: 12px; height: 12px; border-radius: 50%; background: var(--bg); border: 2px solid var(--text-2); }
+.mtrack-point.past i { background: var(--text-3); border-color: var(--text-3); }
+.mtrack-point b { font-size: 12px; font-weight: 600; margin-top: 6px; white-space: nowrap; }
+.mtrack-point em { font-style: normal; font-size: 11px; color: var(--text-3); white-space: nowrap; }
+.mtrack-point:first-child { align-items: flex-start; transform: translateX(-6px); }
+.mtrack-point:nth-last-child(2) { align-items: flex-end; transform: translateX(calc(-100% + 6px)); }
+.mtrack-today { position: absolute; top: -8px; width: 2px; height: 20px; margin-left: -1px; background: #ff3b30; border-radius: 1px; }
+.pj-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 18px; }
+.pj-stats > div { background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; display: flex; flex-direction: column; }
+.pj-stats strong { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pj-stats span { font-size: 12px; color: var(--text-2); }
+.pj-stats span.late { color: var(--late); font-weight: 600; }
+.tgroup { margin-bottom: 16px; }
+.tgroup-title { font-size: 13px; font-weight: 600; color: var(--text-2); margin: 0 0 6px 4px; }
+.tgroup-title .count { color: var(--text-3); font-weight: 500; }
+.tgroup-late .tgroup-title { color: var(--late); }
+.tgroup-add { margin-bottom: 10px; }
+.pj-aside { position: sticky; top: 24px; display: flex; flex-direction: column; gap: 22px; padding-top: 6px; }
+.inspector { display: flex; flex-direction: column; gap: 10px; }
+.inspector h2 { font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--text-3); margin: 0 0 2px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.inspector .fact { flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; }
+.inspector .fact-label { text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 400; color: var(--text-2); white-space: nowrap; }
+.inspector .fact-value { flex: 1; min-width: 0; justify-content: flex-end; text-align: right; font-size: 14px; white-space: nowrap; }
+.inspector .fact-value > * { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.fact-link { display: flex; gap: 8px; align-items: center; }
+@media (max-width: 1000px) {
+  .pj-layout { grid-template-columns: 1fr; gap: 24px; }
+  .pj-aside { position: static; order: 2; }
+}
+@media (max-width: 760px) {
+  .project-header { flex-direction: column; }
+  .countdown { flex-direction: row; align-items: baseline; gap: 8px; }
+  .countdown strong { font-size: 32px; }
+  .mtrack { margin-left: 2px; margin-right: 2px; }
+  .mtrack-point em { display: none; }
+}
+.project .tabs { overflow-x: auto; scrollbar-width: none; }
+.project .tabs button { white-space: nowrap; flex: none; }
